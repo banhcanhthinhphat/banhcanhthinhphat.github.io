@@ -3991,29 +3991,50 @@
           }
 
           const menuMap = Domain.getMenuMap();
-          const kPrefix = ctx.type === "chair" ? `ch_${table.chairs[ctx.chairIndex]?.id || ctx.chairIndex}::` : "tbl::";
-          const addedDishes = Object.keys(finalItems).reduce((arr, k) => {
-            const diff = (Number(finalItems[k]) || 0) - (Number(prevItems[k]) || 0);
-            if (diff > 0) {
-              const p = Domain.parseItemKey(k, menuMap);
-              if (p) arr.push({ name: p.name, qty: diff, note: p.note });
-              if (table.kitchenDoneKeys) delete table.kitchenDoneKeys[`${kPrefix}${k}`];
-            }
+          const dishTotals = {};
+          const chips = Object.keys(ctx.items || {}).reduce((arr, k) => {
+            const qty = Math.max(0, Math.round(Number(ctx.items[k]) || 0));
+            const p = qty > 0 ? Domain.parseItemKey(k, menuMap) : null;
+            if (!p) return arr;
+            dishTotals[p.dishId] = dishTotals[p.dishId] || { qty: 0, sum: 0, hasCustom: false };
+            dishTotals[p.dishId].qty += qty;
+            dishTotals[p.dishId].sum += p.unitPrice * qty;
+            if (p.isCustomPrice || p.note) dishTotals[p.dishId].hasCustom = true;
+
+            const label = `${p.name}${p.isCustomPrice ? ` (${Utils.formatMoney(p.unitPrice)})` : ""}${p.note ? ` [${p.note}]` : ""} x${qty}${qty > 1 ? ` = ${Utils.formatMoney(p.unitPrice * qty)}` : ""}`;
+            arr.push(`<button type="button" class="live-item-chip${p.isCustomPrice || p.note ? " is-custom-price" : ""}" data-action="entry-edit-item-line" data-item-key="${Utils.escapeHtml(k)}"><span>${Utils.escapeHtml(label)}</span><span style="opacity:0.7;">✎</span></button>`);
             return arr;
           }, []);
 
-          if (Domain.getTableTotal(table) > 0) {
-            if (prevTotal <= 0 || !table.orderStartedAt) table.orderStartedAt = Date.now();
-          } else {
-            table.orderStartedAt = 0;
-            table.kitchenDoneKeys = {};
-          }
+          Utils.el("entryLiveTotal").textContent = Utils.formatMoney(ctx.amount);
+          Utils.el("entryLiveSummary").innerHTML = chips.length
+            ? `<div class="live-item-chips">${chips.join("")}</div>`
+            : (ctx.amount > 0 ? `Nhập tay: ${Utils.formatMoney(ctx.amount)}` : "Chưa chọn món (0₫)");
+          Utils.el("btnEntrySave").textContent = `✓ Lưu (${Utils.formatMoney(ctx.amount)})`;
+          Utils.el("btnEntryPrintBill")?.classList.toggle("is-empty", ctx.amount <= 0);
 
-          ctx.isDirty = false;
-          Domain.saveState();
-          UI.renderMap();
-          if (payAnnounce) AudioVoice.announcePayment(payAnnounce.tableName, payAnnounce.chairLabel, payAnnounce.amount);
-          else if (addedDishes.length) AudioVoice.announceNewDishes(table.name, ctx.type === "chair" ? Domain.getChairLabel(table, ctx.chairIndex) : "", addedDishes);
+          const grid = Utils.el("entryMenuGrid");
+          if (grid) {
+            grid.className = `menu-items-grid${AppStore.state.menu.length > 12 ? " menu-dense" : ""}${ctx.promptPriceOnSelect ? " price-prompt-mode" : ""}`;
+            grid.innerHTML = AppStore.state.menu.map((dish) => {
+              const info = dishTotals[dish.id] || { qty: 0, sum: 0, hasCustom: false };
+              return `
+                <div class="menu-dish-card${info.qty > 0 ? " dish-selected" : ""}${info.qty > 1 || info.hasCustom ? " dish-multi" : ""}${info.hasCustom ? " dish-has-custom" : ""}" data-action="dish-add" data-dish-id="${Utils.escapeHtml(dish.id)}">
+                  <button type="button" class="dish-minus-btn" data-action="dish-minus" data-dish-id="${Utils.escapeHtml(dish.id)}">−</button>
+                  <div class="dish-name">${Utils.escapeHtml(dish.name)}</div>
+                  <div class="dish-bottom-row">
+                    <div>
+                      <span class="dish-price">${Utils.formatMoney(dish.price)}</span>
+                      ${info.qty > 1 || info.hasCustom ? `<span class="dish-subtotal">= ${Utils.formatMoney(info.sum)}</span>` : ""}
+                    </div>
+                    <div style="display:inline-flex; align-items:center; gap:3px;">
+                      <span class="dish-qty-badge">x${info.qty}</span>
+                      <button type="button" class="dish-custom-btn" data-action="dish-custom-price" data-dish-id="${Utils.escapeHtml(dish.id)}">✎</button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join("");
+          }
         },
 
         openDishPriceModal: (mode, dishId, originalKey = "") => {
@@ -4377,12 +4398,13 @@
           }
 
           const menuMap = Domain.getMenuMap();
+          const kPrefix = ctx.type === "chair" ? `ch_${table.chairs[ctx.chairIndex]?.id || ctx.chairIndex}::` : "tbl::";
           const addedDishes = Object.keys(finalItems).reduce((arr, k) => {
             const diff = (Number(finalItems[k]) || 0) - (Number(prevItems[k]) || 0);
             if (diff > 0) {
               const p = Domain.parseItemKey(k, menuMap);
               if (p) arr.push({ name: p.name, qty: diff, note: p.note });
-              if (table.kitchenDoneKeys) delete table.kitchenDoneKeys[`${ctx.type === "chair" ? `ch_${ctx.chairIndex}::` : "tbl::"}${k}`];
+              if (table.kitchenDoneKeys) delete table.kitchenDoneKeys[`${kPrefix}${k}`];
             }
             return arr;
           }, []);
@@ -4398,7 +4420,7 @@
           Domain.saveState();
           UI.renderMap();
           if (payAnnounce) AudioVoice.announcePayment(payAnnounce.tableName, payAnnounce.chairLabel, payAnnounce.amount);
-          else if (addedDishes.length) AudioVoice.announceNewDishes(table.name, ctx.type === "chair" ? `G${ctx.chairIndex + 1}` : "", addedDishes);
+          else if (addedDishes.length) AudioVoice.announceNewDishes(table.name, ctx.type === "chair" ? Domain.getChairLabel(table, ctx.chairIndex) : "", addedDishes);
         },
 
         changeColumnCount: (delta) => {
