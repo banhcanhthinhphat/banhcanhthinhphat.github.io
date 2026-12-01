@@ -683,15 +683,15 @@
 
     .table-unit {
       position: relative;
-      container-type: inline-size;
+      container-type: size;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: clamp(3px, 0.55vmin, 8px);
+      gap: clamp(2px, 0.45vmin, 6px);
       background: var(--bg-unit);
       border: 1px solid #e2e8f0;
       border-radius: clamp(7px, 0.9vmin, 12px);
-      padding: clamp(3px, 0.55vmin, 8px);
+      padding: clamp(2px, 0.45vmin, 6px);
       min-width: 0;
       min-height: 0;
     }
@@ -813,30 +813,30 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: clamp(2px, 0.4vmin, 6px);
-      width: 26%;
-      min-width: clamp(22px, 3vw, 44px);
-      max-width: clamp(38px, 5.2vw, 76px);
+      gap: clamp(2px, 0.35vmin, 5px);
+      width: 22%;
+      min-width: clamp(24px, 3.2vw, 46px);
+      max-width: clamp(44px, 5.8vw, 82px);
       flex-shrink: 0;
     }
-    .chairs-col .chair-btn { flex: 1 1 0; min-height: 14px; width: 100%; }
+    .chairs-col .chair-btn { flex: 1 1 0; min-height: 15px; width: 100%; flex-direction: column; gap: 1px; }
 
     .chair-btn {
       appearance: none;
       border: 1px solid var(--chair-empty-border);
       background-color: var(--chair-empty-bg);
       color: var(--chair-empty-text);
-      font-size: clamp(10.5px, 1.55vmin, 18px);
+      font-size: clamp(9.5px, 1.35vmin, 16px);
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0 2px;
+      padding: 1px 2px;
       cursor: pointer;
       overflow: hidden;
       white-space: nowrap;
-      line-height: 1;
+      line-height: 1.05;
     }
     .chairs-row.top-chairs .chair-btn    { border-radius: clamp(5px, 0.7vmin, 8px) clamp(5px, 0.7vmin, 8px) 2px 2px; }
     .chairs-row.bottom-chairs .chair-btn { border-radius: 2px 2px clamp(5px, 0.7vmin, 8px) clamp(5px, 0.7vmin, 8px); }
@@ -847,13 +847,21 @@
       background-color: var(--chair-active-bg);
       border-color: var(--chair-active-border);
       color: var(--chair-active-text);
-      font-size: clamp(11.5px, 1.8vmin, 21px);
+      font-size: clamp(10px, 1.45vmin, 17px);
       font-weight: 800;
+    }
+    .chair-sub-tag {
+      font-size: 0.76em;
+      font-weight: 700;
+      opacity: 0.85;
+      line-height: 1;
     }
 
     .table-surface-btn {
       appearance: none;
-      flex: 1;
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
       width: 100%;
       border-radius: clamp(6px, 0.8vmin, 10px);
       border: 1.5px solid var(--table-empty-border);
@@ -862,8 +870,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: clamp(2px, 0.5vmin, 8px) clamp(6px, 1vmin, 14px);
-      gap: clamp(3px, 0.6vmin, 10px);
+      padding: clamp(2px, 0.45vmin, 7px) clamp(4px, 0.8vmin, 12px);
+      gap: clamp(2px, 0.45vmin, 8px);
       cursor: pointer;
       overflow: hidden;
     }
@@ -872,31 +880,34 @@
     .table-unit.has-side-chairs .table-surface-btn {
       flex-direction: column;
       justify-content: center;
-      padding: clamp(2px, 0.4vmin, 6px);
-      gap: clamp(1px, 0.3vmin, 5px);
+      padding: clamp(2px, 0.35vmin, 5px) 2px;
+      gap: clamp(1px, 0.25vmin, 4px);
     }
-    .table-unit.orient-vertical:not(.has-side-chairs) .table-surface-btn { max-width: 78%; margin: 0 auto; }
+    .table-unit.orient-vertical:not(.has-side-chairs) .table-surface-btn { max-width: 92%; margin: 0 auto; }
 
     .table-code-badge {
-      font-size: clamp(12.5px, 1.85vmin, 22px);
+      font-size: clamp(11px, min(8cqi, 18cqh), 21px);
       font-weight: 800;
       color: #ffffff;
       background-color: var(--table-badge-empty);
-      padding: clamp(1px, 0.35vmin, 5px) clamp(5px, 0.8vmin, 12px);
+      padding: clamp(1px, 0.3vmin, 4px) clamp(4px, 0.65vmin, 10px);
       border-radius: clamp(4px, 0.55vmin, 7px);
       line-height: 1.1;
       white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
       flex-shrink: 0;
     }
     .table-amount-display {
-      font-size: clamp(14px, 2.35vmin, 28px);
+      font-size: clamp(12px, min(10.5cqi, 24cqh), 26px);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       line-height: 1.1;
       color: var(--table-amount-empty);
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      max-width: 100%;
+      flex-shrink: 1;
     }
     .table-surface-btn.table-has-money {
       background-color: var(--table-active-bg);
@@ -904,14 +915,20 @@
       color: #ffffff;
     }
     .table-surface-btn.table-has-money .table-code-badge { background-color: #ccfbf1; color: var(--teal-dark); }
-    .table-surface-btn.table-has-money .table-amount-display { color: #ffffff; font-size: clamp(15px, 2.75vmin, 33px); }
+    .table-surface-btn.table-has-money .table-amount-display { color: #ffffff; font-size: clamp(13px, min(11.5cqi, 26cqh), 30px); }
 
-    @container (min-width: 190px) {
-      .table-code-badge { font-size: clamp(15px, 8.2cqi, 24px); }
-      .table-amount-display { font-size: clamp(18px, 11.2cqi, 32px); }
-      .table-surface-btn.table-has-money .table-amount-display { font-size: clamp(20px, 12.8cqi, 36px); }
-      .chair-btn { font-size: clamp(12px, 6.2cqi, 19px); }
-      .chair-btn.has-amount { font-size: clamp(13px, 7.2cqi, 22px); }
+    .table-unit.orient-vertical .table-code-badge,
+    .table-unit.has-side-chairs .table-code-badge {
+      font-size: clamp(10.5px, min(8.5cqi, 16cqh), 18px);
+      padding: 1px clamp(4px, 0.5vmin, 8px);
+    }
+    .table-unit.orient-vertical .table-amount-display,
+    .table-unit.has-side-chairs .table-amount-display {
+      font-size: clamp(11.5px, min(11cqi, 20cqh), 24px);
+    }
+    .table-unit.orient-vertical .table-surface-btn.table-has-money .table-amount-display,
+    .table-unit.has-side-chairs .table-surface-btn.table-has-money .table-amount-display {
+      font-size: clamp(12px, min(12cqi, 22cqh), 26px);
     }
 
     @keyframes quickClearFlash {
@@ -2646,10 +2663,56 @@
         },
         hfState: {
           enabled: false, isRunning: false, isAnalyzing: false, isTtsSpeaking: false, lastTtsEndAt: 0,
-          audioCtx: null, analyser: null,
-          vadStream: null, vadRecorder: null, vadHeaderChunk: null, vadPreRollChunks: [], vadSpeechChunks: [],
-          vadFrameId: null, isSpeakingAudio: false, speechStartTime: 0, lastVoiceEnergyTime: 0,
-          noiseFloor: 0.015, wakeRecognizer: null, wakeBufferText: "", wakeHeardAt: 0, wakeMatchedFeature: null
+          audioCtx: null, processorNode: null,
+          vadStream: null, ringBuffer: null, ringWritePos: 0, sampleRate: 16000,
+          isSpeakingAudio: false, speechStartTime: 0, lastVoiceEnergyTime: 0,
+          noiseFloor: 0.012, wakeRecognizer: null, wakeBufferText: "", wakeHeardAt: 0, wakeMatchedFeature: null
+        },
+
+        encodePcmToWavBase64: (floatSamples, sampleRate = 16000) => {
+          const numSamples = floatSamples.length;
+          const buffer = new ArrayBuffer(44 + numSamples * 2);
+          const view = new DataView(buffer);
+          const writeStr = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
+          writeStr(0, "RIFF");
+          view.setUint32(4, 36 + numSamples * 2, true);
+          writeStr(8, "WAVE");
+          writeStr(12, "fmt ");
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true); // PCM
+          view.setUint16(22, 1, true); // Mono
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate * 2, true);
+          view.setUint16(32, 2, true);
+          view.setUint16(34, 16, true);
+          writeStr(36, "data");
+          view.setUint32(40, numSamples * 2, true);
+          let offset = 44;
+          for (let i = 0; i < numSamples; i++, offset += 2) {
+            const s = Math.max(-1, Math.min(1, floatSamples[i]));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          }
+          const bytes = new Uint8Array(buffer);
+          let binary = "";
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+          }
+          return btoa(binary);
+        },
+
+        extractRecentRingSamples: (durationSec) => {
+          const hf = AudioVoice.hfState;
+          if (!hf.ringBuffer) return null;
+          const cap = hf.ringBuffer.length;
+          const count = Math.min(cap, Math.max(1600, Math.round(durationSec * hf.sampleRate)));
+          const out = new Float32Array(count);
+          let readPos = (hf.ringWritePos - count + cap) % cap;
+          for (let i = 0; i < count; i++) {
+            out[i] = hf.ringBuffer[readPos];
+            readPos = (readPos + 1) % cap;
+          }
+          return out;
         },
 
         getTtsConfig: () => {
@@ -2709,7 +2772,6 @@
               hf.isTtsSpeaking = false;
               hf.lastTtsEndAt = Date.now();
               hf.isSpeakingAudio = false;
-              hf.vadSpeechChunks = [];
               hf.wakeBufferText = "";
               hf.wakeHeardAt = 0;
               if (hf.enabled && hf.wakeRecognizer) {
@@ -3314,49 +3376,45 @@
 
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             const ctx = new AudioCtx({ sampleRate: 16000 });
-            const analyser = ctx.createAnalyser();
-            analyser.fftSize = 512;
-            ctx.createMediaStreamSource(stream).connect(analyser);
+            if (ctx.state === "suspended") await ctx.resume().catch(() => {});
             hf.audioCtx = ctx;
-            hf.analyser = analyser;
-            hf.noiseFloor = 0.015;
-            const timeData = new Float32Array(analyser.fftSize);
+            hf.sampleRate = ctx.sampleRate || 16000;
+            // Bộ đệm vòng 14 giây lưu âm thanh PCM gốc liên tục để cắt trọn câu nói kèm 2.2s tiền đệm không bao giờ lỗi header
+            hf.ringBuffer = new Float32Array(hf.sampleRate * 14);
+            hf.ringWritePos = 0;
+            hf.noiseFloor = 0.012;
 
-            const startPreRoll = () => {
-              if (!hf.enabled || !hf.vadStream || hf.vadRecorder?.state === "recording") return;
-              const rec = AudioVoice.createLowBitrateRecorder(hf.vadStream);
-              if (!rec) return;
-              hf.vadHeaderChunk = null; hf.vadPreRollChunks = []; hf.vadSpeechChunks = [];
-              rec.ondataavailable = (ev) => {
-                if (!ev.data?.size) return;
-                if (!hf.vadHeaderChunk) { hf.vadHeaderChunk = ev.data; return; }
-                if (hf.isTtsSpeaking || Date.now() - hf.lastTtsEndAt < 450) return;
-                if (hf.isSpeakingAudio) hf.vadSpeechChunks.push(ev.data);
-                else {
-                  // Giữ 2.5 giây đệm trước khi nói để không bao giờ mất từ khóa mở đầu
-                  hf.vadPreRollChunks.push(ev.data);
-                  if (hf.vadPreRollChunks.length > 25) hf.vadPreRollChunks.shift();
-                }
-              };
-              rec.onstop = () => { hf.vadRecorder = null; if (hf.enabled) startPreRoll(); };
-              try { rec.start(100); hf.vadRecorder = rec; } catch {}
-            };
-            startPreRoll();
-            AudioVoice.updateHandsFreeHud("🎧 Đang canh từ khóa (Chống nhiễu)...", false);
+            const source = ctx.createMediaStreamSource(stream);
+            const highpass = ctx.createBiquadFilter();
+            highpass.type = "highpass";
+            highpass.frequency.value = 110; // Lọc tiếng ù quạt & tiếng ồn tần số thấp
 
-            const monitor = () => {
-              if (!hf.enabled || !hf.analyser) return;
+            const processor = ctx.createScriptProcessor(2048, 1, 1);
+            hf.processorNode = processor;
+
+            processor.onaudioprocess = (ev) => {
+              if (!hf.enabled || !hf.ringBuffer) return;
+              const input = ev.inputBuffer.getChannelData(0);
+              const cap = hf.ringBuffer.length;
+              let sumSq = 0;
+              for (let i = 0; i < input.length; i++) {
+                const v = input[i];
+                hf.ringBuffer[hf.ringWritePos] = v;
+                hf.ringWritePos = (hf.ringWritePos + 1) % cap;
+                sumSq += v * v;
+              }
+
               if (Utils.el("voiceOrderModal")?.classList.contains("open") || hf.isTtsSpeaking || Date.now() - hf.lastTtsEndAt < 450) {
                 hf.isSpeakingAudio = false;
-                hf.vadSpeechChunks = [];
-                hf.vadFrameId = requestAnimationFrame(monitor);
                 return;
               }
-              analyser.getFloatTimeDomainData(timeData);
-              const rms = Math.sqrt(timeData.reduce((s, v) => s + v * v, 0) / timeData.length);
+
+              const rms = Math.sqrt(sumSq / input.length);
               const now = Date.now();
-              if (!hf.isSpeakingAudio) hf.noiseFloor = hf.noiseFloor * 0.94 + Math.min(rms, 0.045) * 0.06;
-              const threshold = Math.min(0.08, Math.max(0.017, hf.noiseFloor * 2.05 + 0.007));
+              if (!hf.isSpeakingAudio) {
+                hf.noiseFloor = hf.noiseFloor * 0.94 + Math.min(rms, 0.04) * 0.06;
+              }
+              const threshold = Math.min(0.075, Math.max(0.014, hf.noiseFloor * 2.0 + 0.006));
 
               if (rms > threshold) {
                 hf.lastVoiceEnergyTime = now;
@@ -3368,26 +3426,23 @@
               } else if (hf.isSpeakingAudio) {
                 const silence = now - hf.lastVoiceEnergyTime;
                 const dur = now - hf.speechStartTime;
-                if (silence >= 1300 || dur > 15000) {
+                if (silence >= 1250 || dur > 11000) {
                   hf.isSpeakingAudio = false;
-                  const mime = hf.vadRecorder?.mimeType || "audio/webm";
                   const hint = hf.wakeBufferText;
                   const matchedFeat = hf.wakeMatchedFeature;
-                  const gateOk = !SpeechRec || (now - hf.wakeHeardAt <= 11000) || AudioVoice.checkKeywordGate(hint);
+                  const gateOk = !SpeechRec || (now - hf.wakeHeardAt <= 11500) || AudioVoice.checkKeywordGate(hint);
                   hf.wakeBufferText = "";
                   hf.wakeMatchedFeature = null;
 
-                  const chunks = [hf.vadHeaderChunk, ...hf.vadPreRollChunks, ...hf.vadSpeechChunks].filter(Boolean);
-                  hf.vadPreRollChunks = []; hf.vadSpeechChunks = [];
-                  if (dur > 10000 && hf.vadRecorder?.state === "recording") try { hf.vadRecorder.stop(); } catch {}
-
                   if (!gateOk) {
                     AudioVoice.updateHandsFreeHud("🎧 Đang canh từ khóa (Bỏ qua tiếng ồn)...", false);
-                  } else if (chunks.length && dur >= 420 && !hf.isAnalyzing) {
-                    // Gửi trực tiếp âm thanh gốc + gợi ý văn bản sang Gemini AI để hiểu chính xác nhất
-                    AudioVoice.blobToBase64(new Blob(chunks, { type: mime })).then((b64) => {
-                      AudioVoice.processHandsFreeSegment(hint, { base64: b64, mimeType: mime.split(";")[0] || "audio/webm" }, matchedFeat);
-                    }).catch(() => {});
+                  } else if (dur >= 380 && !hf.isAnalyzing) {
+                    const captureSec = Math.min(13.5, dur / 1000 + 2.2);
+                    const samples = AudioVoice.extractRecentRingSamples(captureSec);
+                    if (samples && samples.length > 1600) {
+                      const wavB64 = AudioVoice.encodePcmToWavBase64(samples, hf.sampleRate);
+                      AudioVoice.processHandsFreeSegment(hint, { base64: wavB64, mimeType: "audio/wav" }, matchedFeat);
+                    }
                   } else if (hint && !hf.isAnalyzing) {
                     const fallback = AudioVoice.parseCommandLocally(hint);
                     if (fallback) {
@@ -3397,9 +3452,12 @@
                   }
                 }
               }
-              hf.vadFrameId = requestAnimationFrame(monitor);
             };
-            hf.vadFrameId = requestAnimationFrame(monitor);
+
+            source.connect(highpass);
+            highpass.connect(processor);
+            processor.connect(ctx.destination);
+            AudioVoice.updateHandsFreeHud("🎧 Đang canh từ khóa (WAV 16kHz chuẩn)...", false);
           } catch {
             AudioVoice.stopHandsFree();
             UI.showToast("⚠️ Chưa cấp quyền Micro cho chế độ nghe rảnh tay!");
@@ -3472,12 +3530,10 @@
         stopHandsFreeAudioOnly: () => {
           const hf = AudioVoice.hfState;
           if (hf.wakeRecognizer) { try { hf.wakeRecognizer.onend = null; hf.wakeRecognizer.stop(); } catch {} hf.wakeRecognizer = null; }
-          cancelAnimationFrame(hf.vadFrameId); hf.vadFrameId = null;
-          if (hf.vadRecorder && hf.vadRecorder.state !== "inactive") { try { hf.vadRecorder.onstop = null; hf.vadRecorder.stop(); } catch {} }
-          hf.vadRecorder = null;
+          if (hf.processorNode) { try { hf.processorNode.disconnect(); hf.processorNode.onaudioprocess = null; } catch {} hf.processorNode = null; }
           if (hf.audioCtx) { try { hf.audioCtx.close(); } catch {} hf.audioCtx = null; }
           if (hf.vadStream) { try { hf.vadStream.getTracks().forEach((t) => t.stop()); } catch {} hf.vadStream = null; }
-          hf.analyser = null; hf.isSpeakingAudio = false; hf.isRunning = false;
+          hf.ringBuffer = null; hf.isSpeakingAudio = false; hf.isRunning = false;
         },
 
         stopHandsFree: () => {
@@ -3858,7 +3914,13 @@
               (slot.chairs || []).forEach((ch, chIdx) => {
                 const amt = Math.max(0, Math.round(Number(ch.amount) || 0));
                 const gLabel = Domain.getChairLabel(slot, chIdx);
-                sides[ch.side] += `<button type="button" class="chair-btn${amt > 0 ? " has-amount" : ""}" data-action="tap-chair" data-slot="${idx}" data-chair="${chIdx}">${Utils.escapeHtml(amt > 0 ? `${gLabel}:${Utils.formatMoney(amt)}` : gLabel)}</button>`;
+                const isSideCol = ch.side === "left" || ch.side === "right";
+                const chairInner = amt > 0
+                  ? (isSideCol
+                      ? `<span class="chair-sub-tag">${Utils.escapeHtml(gLabel)}</span><span>${Utils.escapeHtml(Utils.formatMoney(amt))}</span>`
+                      : `${Utils.escapeHtml(`${gLabel}:${Utils.formatMoney(amt)}`)}`)
+                  : Utils.escapeHtml(gLabel);
+                sides[ch.side] += `<button type="button" class="chair-btn${amt > 0 ? " has-amount" : ""}" data-action="tap-chair" data-slot="${idx}" data-chair="${chIdx}" title="Ghế ${Utils.escapeHtml(gLabel)}: ${Utils.formatMoney(amt)}">${chairInner}</button>`;
               });
 
               const classes = ["table-unit", hasMoney && "unit-active", isOverdue && "unit-overdue", slot.orientation === "vertical" && "orient-vertical", (sides.left || sides.right) && "has-side-chairs", isSel && "slot-selected-move", isTarget && "slot-swap-target"].filter(Boolean).join(" ");
