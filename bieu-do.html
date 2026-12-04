@@ -24,20 +24,46 @@
     };
   </script>
 
-  <!-- SheetJS (xlsx) để đọc file Excel trực tiếp trên trình duyệt -->
+  <!-- SheetJS (xlsx) & Apache ECharts 5 -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-
-  <!-- Apache ECharts để vẽ biểu đồ tương tác & zoom mượt mà -->
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+
+  <style>
+    /* Chế độ Toàn màn hình (CSS Overlay kết hợp Progressive Fullscreen API) */
+    .chart-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 9999 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      display: flex !important;
+      flex-direction: column !important;
+      background-color: #ffffff !important;
+    }
+
+    .chart-fullscreen #chartWrapper {
+      flex: 1 1 auto !important;
+      height: auto !important;
+      min-height: 0 !important;
+    }
+
+    .chart-fullscreen #resizeHandle {
+      display: none !important;
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen">
-  <!-- Thanh thông báo nổi (Toast) thay thế cho alert() -->
-  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <!-- Thanh thông báo nổi (Toast) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[10000] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Khung chứa chính -->
   <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
 
-    <!-- Tiêu đề & Thanh trạng thái dữ liệu -->
+    <!-- Tiêu đề & Nút thao tác nhanh -->
     <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
         <div class="flex items-center gap-2.5">
@@ -51,11 +77,10 @@
           </h1>
         </div>
         <p class="text-sm text-slate-500 mt-1">
-          Biểu đồ đường doanh thu theo ngày kết hợp đường trung bình động 7 ngày (MA7) &amp; Zoom tương tác.
+          Biểu đồ doanh thu theo ngày kết hợp đường trung bình trượt 7 ngày (MA7), hỗ trợ Google Sheets &amp; Excel.
         </p>
       </div>
 
-      <!-- Nút tải nhanh file Excel ở góc phải -->
       <div class="flex flex-wrap items-center gap-2">
         <button id="btnQuickUpload" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-medium shadow-sm transition cursor-pointer">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -69,67 +94,138 @@
       </div>
     </header>
 
-    <!-- Banner thông báo đang xem dữ liệu mẫu -->
-    <div id="sampleNotice" class="flex items-start sm:items-center justify-between gap-3 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-xl text-sm">
-      <div class="flex items-start sm:items-center gap-2.5">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 20a8 8 0 100-16 8 8 0 000 16z" />
-        </svg>
-        <span>
-          Đang hiển thị <strong>45 ngày gần nhất (dữ liệu mẫu)</strong> từ Trang tính7. Hãy <strong>kéo thả hoặc chọn file Excel (.xlsx, .xls, .csv)</strong> của bạn vào khung bên dưới để xem toàn bộ lịch sử doanh thu.
-        </span>
-      </div>
+    <!-- Thông báo đang xem dữ liệu mẫu -->
+    <div id="sampleNotice" class="flex items-start sm:items-center gap-2.5 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-xl text-sm">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 20a8 8 0 100-16 8 8 0 000 16z" />
+      </svg>
+      <span>
+        Đang hiển thị <strong>45 ngày gần nhất (dữ liệu mẫu)</strong> từ Trang tính7. Dán <strong>Link Google Sheets</strong> hoặc tải lên <strong>file Excel (.xlsx, .xls, .csv)</strong> bên dưới để xem toàn bộ lịch sử doanh thu.
+      </span>
     </div>
 
-    <!-- Khu vực tải file Excel & thông tin Sheet -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
-      <!-- Vùng Drag & Drop -->
-      <div id="dropZone" class="relative border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/40 rounded-xl p-5 sm:p-6 text-center transition cursor-pointer">
-        <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-          <div class="w-11 h-11 rounded-xl bg-slate-100 text-blue-600 flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-          </div>
-          <div class="text-center sm:text-left">
-            <p class="text-sm sm:text-base font-semibold text-slate-800">
-              Kéo thả file Excel vào đây hoặc <span class="text-blue-600 underline">bấm để chọn file</span>
-            </p>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Hỗ trợ .xlsx, .xls, .csv theo mẫu Trang tính7 (Cột A: Ngày, Cột B–D: Doanh thu 3 quán). Dữ liệu được xử lý hoàn toàn trên trình duyệt.
-            </p>
-          </div>
-        </div>
+    <!-- Khu vực nguồn dữ liệu: 2 Tab (Google Sheets Online & Tải file Excel/CSV) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="flex border-b border-slate-200 bg-slate-50/70 px-3 sm:px-5 pt-3 gap-2">
+        <button id="tabBtnGsheet" type="button" class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-emerald-600 text-emerald-700 bg-white transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          Google Sheets (Online)
+        </button>
+        <button id="tabBtnExcel" type="button" class="flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          Tải file Excel / CSV
+        </button>
       </div>
 
-      <!-- Thanh thông tin file đang xem & chọn Sheet -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-        <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
-          <div class="text-xs text-slate-500 font-medium">Tệp dữ liệu</div>
-          <div id="infoFileName" class="text-sm font-semibold text-slate-800 truncate mt-0.5">Dữ liệu mẫu (Trang tính7)</div>
+      <div class="p-4 sm:p-5 space-y-4">
+        <!-- TAB 1: GOOGLE SHEETS -->
+        <div id="panelGsheet" class="space-y-3.5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-6">
+              <label for="gsheetUrlInput" class="block text-xs font-semibold text-slate-600 mb-1">
+                Link Google Sheet <span class="text-rose-500">*</span>
+              </label>
+              <input id="gsheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition" />
+            </div>
+
+            <div class="lg:col-span-3">
+              <label for="gsheetNameInput" class="block text-xs font-semibold text-slate-600 mb-1">
+                Tên trang tính <span class="text-slate-400 font-normal">(tùy chọn)</span>
+              </label>
+              <input id="gsheetNameInput" type="text" placeholder='Mặc định theo #gid hoặc "Trang tính7"' class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition" />
+            </div>
+
+            <div class="lg:col-span-3 flex items-end gap-2">
+              <button id="btnLoadGsheet" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+                <svg id="gsheetSpinner" class="hidden animate-spin w-4 h-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                <span id="btnLoadGsheetText">Tải từ Google Sheet</span>
+              </button>
+              <button id="btnRefreshGsheet" type="button" title="Làm mới dữ liệu từ Google Sheet" class="inline-flex items-center justify-center p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer disabled:opacity-50" disabled>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
+            <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-600 cursor-pointer select-none">
+              <input id="chkAutoLoadGsheet" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+              <span>Tự động tải link này khi mở trang</span>
+            </label>
+
+            <details class="group text-xs sm:text-sm text-slate-600">
+              <summary class="list-none inline-flex items-center gap-1.5 font-medium text-emerald-700 hover:text-emerald-800 cursor-pointer select-none">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 transition-transform group-open:rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+                Hướng dẫn chia sẻ công khai Google Sheet (2 bước)
+              </summary>
+              <div class="mt-2 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-slate-700 space-y-1.5 max-w-xl">
+                <p><strong>Bước 1:</strong> Mở file Google Sheet → bấm <strong>Chia sẻ (Share)</strong> ở góc trên bên phải → tại mục Quyền truy cập chung, chọn <strong>Bất kỳ ai có đường liên kết (Người xem)</strong>.</p>
+                <p><strong>Bước 2:</strong> Bấm <strong>Sao chép đường liên kết</strong> (hoặc copy URL trình duyệt) rồi dán vào ô <em>Link Google Sheet</em>. Hỗ trợ cả link <em>Xuất bản lên web (CSV)</em>.</p>
+              </div>
+            </details>
+          </div>
         </div>
 
-        <div class="bg-slate-50 rounded-xl px-3.5 py-2 border border-slate-100 flex flex-col justify-center">
-          <label for="sheetSelect" class="text-xs text-slate-500 font-medium">Trang tính (Sheet)</label>
-          <select id="sheetSelect" disabled class="mt-0.5 bg-transparent text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer disabled:cursor-default">
-            <option value="Trang tính7">Trang tính7 (Mẫu)</option>
-          </select>
+        <!-- TAB 2: TẢI FILE EXCEL / CSV -->
+        <div id="panelExcel" class="hidden">
+          <div id="dropZone" class="relative border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/40 rounded-xl p-5 sm:p-6 text-center transition cursor-pointer">
+            <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+              <div class="w-11 h-11 rounded-xl bg-slate-100 text-blue-600 flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <div class="text-center sm:text-left">
+                <p class="text-sm sm:text-base font-semibold text-slate-800">
+                  Kéo thả file Excel vào đây hoặc <span class="text-blue-600 underline">bấm để chọn file</span>
+                </p>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Hỗ trợ .xlsx, .xls, .csv theo mẫu Trang tính7 (Cột A: Ngày, Cột B–D: Doanh thu 3 quán). Xử lý hoàn toàn cục bộ trên trình duyệt.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
-          <div class="text-xs text-slate-500 font-medium">Khoảng thời gian dữ liệu</div>
-          <div id="infoDateRange" class="text-sm font-semibold text-slate-800 mt-0.5">--</div>
-        </div>
+        <!-- Thanh thông tin nguồn dữ liệu -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+          <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+            <div class="text-xs text-slate-500 font-medium">Nguồn dữ liệu</div>
+            <div id="infoFileName" class="text-sm font-semibold text-slate-800 truncate mt-0.5">--</div>
+          </div>
 
-        <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
-          <div class="text-xs text-slate-500 font-medium">Số ngày hợp lệ</div>
-          <div id="infoValidDays" class="text-sm font-semibold text-slate-800 mt-0.5">--</div>
+          <div class="bg-slate-50 rounded-xl px-3.5 py-2 border border-slate-100 flex flex-col justify-center">
+            <label for="sheetSelect" class="text-xs text-slate-500 font-medium">Trang tính (Sheet)</label>
+            <select id="sheetSelect" disabled class="mt-0.5 bg-transparent text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer disabled:cursor-default">
+              <option value="Trang tính7">Trang tính7 (Mẫu)</option>
+            </select>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+            <div class="text-xs text-slate-500 font-medium">Khoảng thời gian dữ liệu</div>
+            <div id="infoDateRange" class="text-sm font-semibold text-slate-800 mt-0.5">--</div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+            <div class="text-xs text-slate-500 font-medium">Số ngày hợp lệ</div>
+            <div id="infoValidDays" class="text-sm font-semibold text-slate-800 mt-0.5">--</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 3 Thẻ thống kê KPI động (tự cập nhật theo khoảng thời gian đang Zoom) -->
+    <!-- 3 Thẻ thống kê KPI động (được render tự động từ CONFIG.STORES) -->
     <section class="space-y-2.5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
         <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wider">
@@ -139,695 +235,683 @@
           Đang xem: --
         </span>
       </div>
-
-      <div id="kpiGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Thẻ KPI Quán 1 -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 relative overflow-hidden">
-          <div class="absolute top-0 left-0 w-1.5 h-full bg-blue-600"></div>
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded-full bg-blue-600"></span>
-              <h3 id="kpiName0" class="font-bold text-slate-900 text-base">Quán 1</h3>
-            </div>
-            <span id="kpiDays0" class="text-xs font-medium bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full">0 ngày</span>
-          </div>
-          <div class="space-y-2.5">
-            <div>
-              <div class="text-xs text-slate-500">Tổng doanh thu</div>
-              <div id="kpiTotal0" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">0 đ</div>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-              <div>
-                <div class="text-xs text-slate-500">Trung bình / ngày</div>
-                <div id="kpiAvg0" class="text-sm font-semibold text-slate-800 mt-0.5">0 đ</div>
-              </div>
-              <div>
-                <div class="text-xs text-slate-500">Ngày cao nhất</div>
-                <div id="kpiMax0" class="text-sm font-semibold text-blue-700 mt-0.5">0 đ</div>
-                <div id="kpiMaxDate0" class="text-[11px] text-slate-400">--</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Thẻ KPI Quán 2 -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 relative overflow-hidden">
-          <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-600"></div>
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded-full bg-emerald-600"></span>
-              <h3 id="kpiName1" class="font-bold text-slate-900 text-base">Quán 2</h3>
-            </div>
-            <span id="kpiDays1" class="text-xs font-medium bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">0 ngày</span>
-          </div>
-          <div class="space-y-2.5">
-            <div>
-              <div class="text-xs text-slate-500">Tổng doanh thu</div>
-              <div id="kpiTotal1" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">0 đ</div>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-              <div>
-                <div class="text-xs text-slate-500">Trung bình / ngày</div>
-                <div id="kpiAvg1" class="text-sm font-semibold text-slate-800 mt-0.5">0 đ</div>
-              </div>
-              <div>
-                <div class="text-xs text-slate-500">Ngày cao nhất</div>
-                <div id="kpiMax1" class="text-sm font-semibold text-emerald-700 mt-0.5">0 đ</div>
-                <div id="kpiMaxDate1" class="text-[11px] text-slate-400">--</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Thẻ KPI Quán 3 -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 relative overflow-hidden">
-          <div class="absolute top-0 left-0 w-1.5 h-full bg-amber-500"></div>
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-3 h-3 rounded-full bg-amber-500"></span>
-              <h3 id="kpiName2" class="font-bold text-slate-900 text-base">Quán 3</h3>
-            </div>
-            <span id="kpiDays2" class="text-xs font-medium bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full">0 ngày</span>
-          </div>
-          <div class="space-y-2.5">
-            <div>
-              <div class="text-xs text-slate-500">Tổng doanh thu</div>
-              <div id="kpiTotal2" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">0 đ</div>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-              <div>
-                <div class="text-xs text-slate-500">Trung bình / ngày</div>
-                <div id="kpiAvg2" class="text-sm font-semibold text-slate-800 mt-0.5">0 đ</div>
-              </div>
-              <div>
-                <div class="text-xs text-slate-500">Ngày cao nhất</div>
-                <div id="kpiMax2" class="text-sm font-semibold text-amber-700 mt-0.5">0 đ</div>
-                <div id="kpiMaxDate2" class="text-[11px] text-slate-400">--</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div id="kpiGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
     </section>
 
-    <!-- Khu vực Biểu đồ & Thanh điều khiển -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
-      <!-- Thanh điều khiển Zoom & Bộ lọc -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-        <!-- Nút chọn nhanh khoảng thời gian -->
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-xs font-semibold text-slate-500 mr-1">Khoảng thời gian:</span>
-          <button data-range="14" class="range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">14 ngày</button>
-          <button data-range="30" class="range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">1 tháng</button>
-          <button data-range="90" class="range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">3 tháng</button>
-          <button data-range="180" class="range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">6 tháng</button>
-          <button data-range="365" class="range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">1 năm</button>
-          <button data-range="all" class="range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white shadow-sm transition cursor-pointer">Tất cả</button>
-          <button id="btnResetZoom" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer ml-0.5">
-            Reset Zoom
-          </button>
+    <!-- Khu vực Biểu đồ (Hỗ trợ Toàn màn hình & Kéo dãn chiều dọc) -->
+    <section id="chartCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+      <!-- Thanh công cụ trên cùng (giữ nguyên khi ở chế độ Toàn màn hình) -->
+      <div class="p-4 sm:px-5 sm:py-4 border-b border-slate-100 space-y-3 bg-white shrink-0">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <!-- Nút chọn nhanh khoảng thời gian (render động từ CONFIG.ZOOM_PRESETS) -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-semibold text-slate-500 mr-1">Khoảng thời gian:</span>
+            <div id="zoomPresetsContainer" class="flex flex-wrap items-center gap-1.5"></div>
+            <button id="btnResetZoom" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer ml-0.5">
+              Reset Zoom
+            </button>
+          </div>
+
+          <!-- Nút lọc hiển thị, Xuất PNG & Toàn màn hình -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-500 mr-0.5">Hiển thị:</span>
+              <button data-mode="all" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition cursor-pointer">Tất cả</button>
+              <button data-mode="ma7" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">Chỉ đường MA7</button>
+              <button data-mode="daily" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">Chỉ doanh thu ngày</button>
+            </div>
+
+            <div class="h-5 w-px bg-slate-200 hidden sm:block"></div>
+
+            <!-- Xuất ảnh PNG -->
+            <button id="btnExportPng" type="button" title="Tải xuống ảnh PNG" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+              </svg>
+              <span>PNG</span>
+            </button>
+
+            <!-- Nút Toàn màn hình / Thoát toàn màn hình -->
+            <button id="btnToggleFullscreen" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition cursor-pointer">
+              <svg id="iconEnterFs" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+              </svg>
+              <svg id="iconExitFs" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4H4m5 5L3 3m12 6h5V4m-5 5l6-6M9 15v5H4m5-5l-6 6m12-6h5v5m-5-5l6 6" />
+              </svg>
+              <span id="labelFullscreen">Toàn màn hình</span>
+            </button>
+          </div>
         </div>
 
-        <!-- Nút lọc nhanh đường hiển thị -->
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-xs font-semibold text-slate-500 mr-1">Hiển thị:</span>
-          <button data-mode="all" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition cursor-pointer">Hiện tất cả</button>
-          <button data-mode="ma7" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">Chỉ hiện MA 7 ngày</button>
-          <button data-mode="daily" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">Chỉ hiện doanh thu ngày</button>
+        <!-- Tùy chọn nâng cao & Mẹo sử dụng -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-600">
+              <input id="chkConnectNulls" type="checkbox" class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+              <span>Nối điểm ngày trống</span>
+            </label>
+          </div>
+          <div>
+            Cuộn chuột để Zoom • Kéo ngang để di chuyển • Kéo thanh bên dưới để đổi chiều cao (nhấn đúp để đặt lại).
+          </div>
         </div>
       </div>
 
-      <!-- Tùy chọn nâng cao (Checkbox) -->
-      <div class="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-slate-600">
-        <div class="flex flex-wrap items-center gap-4">
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="chkStrictMA7" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
-            <span>Chỉ hiện MA7 khi đủ 7 ngày</span>
-          </label>
+      <!-- Khung chứa biểu đồ ECharts -->
+      <div id="chartWrapper" class="relative w-full px-2 sm:px-4 pt-2 pb-1" style="height: 520px;">
+        <div id="revenueChart" class="w-full h-full"></div>
 
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="chkConnectNulls" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
-            <span>Nối điểm ngày trống</span>
-          </label>
-        </div>
-
-        <div class="text-xs text-slate-400">
-          Mẹo: Cuộn chuột trên biểu đồ để Zoom, kéo ngang để di chuyển, hoặc bấm vào tên quán ở chú thích để ẩn/hiện.
+        <!-- Badge hiển thị chiều cao (px) khi đang kéo dãn -->
+        <div id="resizeHeightBadge" class="hidden pointer-events-none absolute bottom-3 right-4 z-20 px-2.5 py-1 rounded-lg bg-slate-900/85 text-white text-xs font-semibold tabular-nums shadow-md">
+          520 px
         </div>
       </div>
 
-      <!-- Khung biểu đồ ECharts (chiều cao tối thiểu 520px) -->
-      <div class="w-full relative">
-        <div id="revenueChart" class="w-full h-[520px] sm:h-[580px]"></div>
+      <!-- Thanh kéo dãn chiều dọc (Vertical Resize Handle) -->
+      <div id="resizeHandle" role="separator" aria-orientation="horizontal" title="Kéo lên/xuống để thay đổi chiều cao biểu đồ (Nhấn đúp để đặt lại mặc định)" class="group relative h-6 bg-slate-50 hover:bg-blue-50/70 border-t border-slate-200 flex items-center justify-center cursor-ns-resize select-none touch-none transition-colors shrink-0">
+        <div class="flex items-center gap-1.5">
+          <span class="w-10 h-1 rounded-full bg-slate-300 group-hover:bg-blue-500 transition-colors"></span>
+        </div>
       </div>
     </section>
 
     <!-- Chân trang -->
     <footer class="text-center text-xs text-slate-400 pb-4">
-      Ứng dụng phân tích doanh thu trực quan • Xử lý file Excel cục bộ an toàn trên trình duyệt của bạn.
+      Ứng dụng phân tích doanh thu trực quan • Kiến trúc module hóa • Xử lý dữ liệu an toàn trên trình duyệt.
     </footer>
   </div>
 
   <script>
-    /**
-     * =========================================================================
-     * DỮ LIỆU MẪU TÍCH HỢP SẴN (45 ngày gần nhất từ Trang tính7)
-     * =========================================================================
-     */
-    const SAMPLE_DATA = [
-      ["2026-10-20",6100000,13000000,1600000],["2026-10-21",6300000,11700000,2400000],
-      ["2026-10-22",6600000,14800000,3200000],["2026-10-23",6200000,11500000,1800000],
-      ["2026-10-24",6000000,15900000,2100000],["2026-10-25",7600000,21500000,3300000],
-      ["2026-10-26",6000000,14600000,2700000],["2026-10-27",5200000,11900000,2000000],
-      ["2026-10-28",6000000,12600000,2100000],["2026-10-29",5300000,14200000,2900000],
-      ["2026-10-30",6200000,14600000,3400000],["2026-10-31",6000000,12800000,2400000],
-      ["2026-11-01",7800000,21800000,3700000],["2026-11-02",6100000,13200000,2400000],
-      ["2026-11-03",6800000,11900000,2700000],["2026-11-04",6600000,9900000,1700000],
-      ["2026-11-05",6000000,14900000,2600000],["2026-11-06",6880000,15500000,3200000],
-      ["2026-11-07",6500000,15700000,3000000],["2026-11-08",9500000,18900000,3100000],
-      ["2026-11-09",5600000,12100000,2100000],["2026-11-10",5600000,12900000,2500000],
-      ["2026-11-11",7000000,13400000,3000000],["2026-11-12",6200000,12000000,2600000],
-      ["2026-11-13",6300000,12500000,4200000],["2026-11-14",6500000,17000000,3000000],
-      ["2026-11-15",8500000,20000000,3500000],["2026-11-16",6500000,15500000,3300000],
-      ["2026-11-17",6300000,12000000,3600000],["2026-11-18",5300000,12900000,4100000],
-      ["2026-11-19",6000000,13100000,3500000],["2026-11-20",8000000,16200000,3800000],
-      ["2026-11-21",6900000,16600000,4000000],["2026-11-22",7800000,19200000,4400000],
-      ["2026-11-23",6600000,13000000,2600000],["2026-11-24",7000000,18800000,3500000],
-      ["2026-11-25",5500000,12700000,3000000],["2026-11-26",7500000,12600000,2000000],
-      ["2026-11-27",5800000,12600000,2500000],["2026-11-28",6000000,18000000,2800000],
-      ["2026-11-29",7900000,20200000,3400000],["2026-11-30",6700000,12500000,2700000],
-      ["2026-12-01",6400000,12500000,3000000],["2026-12-02",6000000,13800000,4000000],
-      ["2026-12-03",6500000,14400000,3300000]
-    ];
+    (() => {
+      'use strict';
 
-    /**
-     * =========================================================================
-     * TRẠNG THÁI ỨNG DỤNG (APPLICATION STATE)
-     * =========================================================================
-     */
-    const state = {
-      workbook: null,
-      fileName: 'Dữ liệu mẫu (Trang tính7)',
-      isSample: true,
-      shopNames: ['Quán 1', 'Quán 2', 'Quán 3'],
-      dates: [],           // Mảng chuỗi chuẩn 'YYYY-MM-DD'
-      dailySeries: [[], [], []], // Mảng doanh thu ngày (number | null) cho 3 quán
-      ma7Series: [[], [], []],   // Mảng MA 7 ngày (number | null) cho 3 quán
-      displayMode: 'all',  // 'all' | 'ma7' | 'daily'
-      strictMA7: false,    // Chỉ hiện MA7 khi đủ 7 ngày có dữ liệu
-      connectNulls: false, // Nối điểm ngày trống
-      zoomStartIdx: 0,
-      zoomEndIdx: 0,
-      chart: null
-    };
-
-    // Bảng màu chuẩn theo yêu cầu
-    const SHOP_COLORS = [
-      { daily: '#60a5fa', ma7: '#1d4ed8' }, // Quán 1: Xanh dương
-      { daily: '#34d399', ma7: '#047857' }, // Quán 2: Xanh lá
-      { daily: '#fbbf24', ma7: '#d97706' }  // Quán 3: Vàng cam
-    ];
-
-    const WEEKDAYS_VI = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-
-    /**
-     * =========================================================================
-     * CÁC HÀM TIỆN ÍCH ĐỊNH DẠNG & THÔNG BÁO
-     * =========================================================================
-     */
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const colors = {
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-rose-600 text-white',
-        info: 'bg-slate-800 text-white'
-      };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
-      el.innerHTML = `<span>${message}</span>`;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.classList.add('opacity-0', 'translate-y-[-6px]');
-        setTimeout(() => el.remove(), 300);
-      }, 3800);
-    }
-
-    function formatVND(val) {
-      if (val === null || val === undefined || isNaN(val)) return 'Không có dữ liệu';
-      return Math.round(val).toLocaleString('vi-VN') + ' đ';
-    }
-
-    function formatMillions(val) {
-      if (val === 0) return '0';
-      const m = val / 1000000;
-      if (Math.abs(m) >= 1) {
-        return (Number.isInteger(m) ? m : m.toFixed(1).replace('.', ',')) + ' tr';
-      }
-      return (val / 1000).toFixed(0) + ' k';
-    }
-
-    function formatDateVN(isoDateStr) {
-      if (!isoDateStr) return '--';
-      const parts = isoDateStr.split('-');
-      if (parts.length !== 3) return isoDateStr;
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-
-    function formatDateFullWithWeekday(isoDateStr) {
-      const parts = isoDateStr.split('-');
-      if (parts.length !== 3) return isoDateStr;
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      const wd = WEEKDAYS_VI[d.getDay()] || '';
-      return `${wd}, ${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-
-    function toISODate(year, month, day) {
-      const y = String(year).padStart(4, '0');
-      const m = String(month).padStart(2, '0');
-      const d = String(day).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    /**
-     * Phân tích giá trị ngày từ ô Excel (Serial Date, JS Date, hoặc chuỗi ngày)
-     */
-    function parseExcelDate(val) {
-      if (val === null || val === undefined || val === '') return null;
-
-      // 1. Nếu là đối tượng Date của JS
-      if (val instanceof Date && !isNaN(val.getTime())) {
-        return toISODate(val.getFullYear(), val.getMonth() + 1, val.getDate());
-      }
-
-      // 2. Nếu là số (Excel serial date)
-      if (typeof val === 'number' && !isNaN(val)) {
-        // Loại trừ các số quá nhỏ/quá lớn không phải ngày (từ năm 1990 đến 2100)
-        if (val < 30000 || val > 80000) return null;
-        if (window.XLSX && XLSX.SSF && XLSX.SSF.parse_date_code) {
-          const parsed = XLSX.SSF.parse_date_code(val);
-          if (parsed && parsed.y && parsed.m && parsed.d) {
-            return toISODate(parsed.y, parsed.m, parsed.d);
-          }
-        }
-        // Fallback tính từ mốc 1899-12-30
-        const utcDays = Math.floor(val - 25569);
-        const d = new Date(utcDays * 86400 * 1000);
-        if (!isNaN(d.getTime())) {
-          return toISODate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
-        }
-        return null;
-      }
-
-      // 3. Nếu là chuỗi
-      if (typeof val === 'string') {
-        const s = val.trim();
-        if (!s || /tổng|total|ngày|date/i.test(s)) return null;
-
-        // Dạng YYYY-MM-DD hoặc YYYY/MM/DD
-        let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-        if (m) {
-          const y = +m[1], mo = +m[2], da = +m[3];
-          if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) return toISODate(y, mo, da);
-        }
-
-        // Dạng DD/MM/YYYY hoặc DD-MM-YYYY (phổ biến tại Việt Nam)
-        m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
-        if (m) {
-          let da = +m[1], mo = +m[2], y = +m[3];
-          if (y < 100) y += 2000;
-          // Nếu phần thứ 2 > 12 thì có thể là MM/DD/YYYY
-          if (mo > 12 && da <= 12) {
-            const tmp = da; da = mo; mo = tmp;
-          }
-          if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
-            return toISODate(y, mo, da);
-          }
-        }
-
-        // Fallback dùng Date.parse
-        const d = new Date(s);
-        if (!isNaN(d.getTime()) && d.getFullYear() >= 1990 && d.getFullYear() <= 2100) {
-          return toISODate(d.getFullYear(), d.getMonth() + 1, d.getDate());
-        }
-      }
-
-      return null;
-    }
-
-    /**
-     * Phân tích số doanh thu từ ô Excel
-     */
-    function parseRevenue(val) {
-      if (val === null || val === undefined || val === '') return null;
-      if (typeof val === 'number') {
-        return isNaN(val) ? null : val;
-      }
-      if (typeof val === 'string') {
-        const cleaned = val.trim().replace(/[đ₫vnd\s]/gi, '');
-        if (!cleaned) return null;
-        // Xử lý dấu phân cách hàng nghìn (vd: 14.400.000 hoặc 14,400,000)
-        const normalized = cleaned.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.');
-        const num = Number(normalized);
-        return isNaN(num) ? null : num;
-      }
-      return null;
-    }
-
-    /**
-     * =========================================================================
-     * TÍNH TOÁN MOVING AVERAGE 7 NGÀY (MA7)
-     * =========================================================================
-     */
-    function computeMA7(values, strictSevenDays = false) {
-      const result = new Array(values.length).fill(null);
-      for (let i = 0; i < values.length; i++) {
-        // Nếu ngày i không có dữ liệu thì MA7 tại ngày i cũng để null
-        if (values[i] === null || values[i] === undefined) {
-          result[i] = null;
-          continue;
-        }
-        let sum = 0;
-        let count = 0;
-        const start = Math.max(0, i - 6);
-        for (let j = start; j <= i; j++) {
-          if (values[j] !== null && values[j] !== undefined) {
-            sum += values[j];
-            count++;
-          }
-        }
-        if (strictSevenDays) {
-          result[i] = count === 7 ? Math.round(sum / 7) : null;
-        } else {
-          result[i] = count > 0 ? Math.round(sum / count) : null;
-        }
-      }
-      return result;
-    }
-
-    function recalculateAllMA7() {
-      for (let s = 0; s < 3; s++) {
-        state.ma7Series[s] = computeMA7(state.dailySeries[s], state.strictMA7);
-      }
-    }
-
-    /**
-     * =========================================================================
-     * ĐỌC & PHÂN TÍCH FILE EXCEL (SHEETJS)
-     * =========================================================================
-     */
-    function findBestSheetName(workbook) {
-      const names = workbook.SheetNames || [];
-      if (names.length === 0) return null;
-
-      // 1. Tìm chính xác tên "Trang tính7" (không phân biệt hoa thường/khoảng trắng/dấu)
-      const exactMatch = names.find((name) => {
-        const norm = name.toLowerCase().replace(/\s+/g, '');
-        return norm === 'trangtính7' || norm === 'trangtinh7';
-      });
-      if (exactMatch) return exactMatch;
-
-      // 2. Tìm sheet có dòng tiêu đề chứa "Ngày" và "Quán 1" / "Quán 2" / "Quán 3"
-      for (const name of names) {
-        const sheet = workbook.Sheets[name];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, range: 0, defval: null });
-        const checkRows = rows.slice(0, 5);
-        for (const row of checkRows) {
-          if (!Array.isArray(row)) continue;
-          const rowText = row.map(c => String(c || '').toLowerCase()).join(' | ');
-          if (rowText.includes('ngày') && (rowText.includes('quán 1') || rowText.includes('quán 2') || rowText.includes('quán 3'))) {
-            return name;
-          }
-        }
-      }
-
-      // 3. Mặc định lấy sheet đầu tiên
-      return names[0];
-    }
-
-    function parseSheetData(sheet) {
-      // Đọc toàn bộ sheet dưới dạng mảng 2 chiều (raw: true để lấy Excel serial date & số nguyên bản)
-      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: null });
-      if (!rows || rows.length === 0) {
-        throw new Error('Trang tính trống, không có dữ liệu.');
-      }
-
-      // Tìm dòng tiêu đề (mặc định dòng 0, hoặc dòng đầu tiên chứa chữ "Ngày")
-      let headerIdx = 0;
-      for (let i = 0; i < Math.min(5, rows.length); i++) {
-        const r = rows[i];
-        if (Array.isArray(r) && r[0] && String(r[0]).toLowerCase().includes('ngày')) {
-          headerIdx = i;
-          break;
-        }
-      }
-
-      const headerRow = rows[headerIdx] || [];
-      const shopNames = [
-        headerRow[1] ? String(headerRow[1]).trim() : 'Quán 1',
-        headerRow[2] ? String(headerRow[2]).trim() : 'Quán 2',
-        headerRow[3] ? String(headerRow[3]).trim() : 'Quán 3'
-      ];
-
-      // Duyệt các dòng dữ liệu bên dưới header, tự động bỏ qua dòng "Tổng" hoặc dòng không có ngày hợp lệ
-      const parsedRows = [];
-      for (let i = headerIdx + 1; i < rows.length; i++) {
-        const row = rows[i];
-        if (!Array.isArray(row) || row.length === 0) continue;
-
-        const isoDate = parseExcelDate(row[0]);
-        if (!isoDate) continue; // Bỏ qua dòng "Tổng" hoặc dòng không phải ngày
-
-        const v1 = parseRevenue(row[1]);
-        const v2 = parseRevenue(row[2]);
-        const v3 = parseRevenue(row[3]);
-
-        parsedRows.push({ date: isoDate, v1, v2, v3 });
-      }
-
-      if (parsedRows.length === 0) {
-        throw new Error('Không tìm thấy dòng ngày hợp lệ nào ở cột A. Hãy kiểm tra lại định dạng trang tính.');
-      }
-
-      // Sắp xếp tăng dần theo ngày
-      parsedRows.sort((a, b) => a.date.localeCompare(b.date));
-
-      // Cắt bỏ các dòng ngày tương lai trống ở cuối bảng (cả 3 quán đều null)
-      while (
-        parsedRows.length > 0 &&
-        parsedRows[parsedRows.length - 1].v1 === null &&
-        parsedRows[parsedRows.length - 1].v2 === null &&
-        parsedRows[parsedRows.length - 1].v3 === null
-      ) {
-        parsedRows.pop();
-      }
-
-      // Cắt bỏ các dòng trống hoàn toàn ở đầu bảng (nếu có)
-      while (
-        parsedRows.length > 0 &&
-        parsedRows[0].v1 === null &&
-        parsedRows[0].v2 === null &&
-        parsedRows[0].v3 === null
-      ) {
-        parsedRows.shift();
-      }
-
-      if (parsedRows.length === 0) {
-        throw new Error('Tất cả các dòng ngày đều không có dữ liệu doanh thu.');
-      }
-
-      return {
-        shopNames,
-        dates: parsedRows.map(r => r.date),
-        dailySeries: [
-          parsedRows.map(r => r.v1),
-          parsedRows.map(r => r.v2),
-          parsedRows.map(r => r.v3)
+      /**
+       * =========================================================================
+       * 1. CONFIG — Nguồn chân lý duy nhất (Single Source of Truth)
+       * =========================================================================
+       */
+      const CONFIG = {
+        STORES: [
+          { key: 'q1', label: 'Quán 1', color: '#2563eb', softColor: 'rgba(37,99,235,0.28)', badgeBg: 'bg-blue-50 text-blue-700' },
+          { key: 'q2', label: 'Quán 2', color: '#ea580c', softColor: 'rgba(234,88,12,0.28)', badgeBg: 'bg-orange-50 text-orange-700' },
+          { key: 'q3', label: 'Quán 3', color: '#16a34a', softColor: 'rgba(22,163,74,0.28)', badgeBg: 'bg-emerald-50 text-emerald-700' }
+        ],
+        ZOOM_PRESETS: [
+          { key: '14', label: '14 ngày', days: 14 },
+          { key: '30', label: '1 tháng', days: 30 },
+          { key: '90', label: '3 tháng', days: 90 },
+          { key: '180', label: '6 tháng', days: 180 },
+          { key: '365', label: '1 năm', days: 365 },
+          { key: 'all', label: 'Tất cả', days: null }
+        ],
+        STORAGE_KEYS: {
+          gsheetUrl: 'bc_gsheet_url',
+          gsheetName: 'bc_gsheet_name',
+          gsheetAutoLoad: 'bc_gsheet_autoload',
+          chartHeight: 'bc_chart_height'
+        },
+        DEFAULT_CHART_HEIGHT: 520,
+        MIN_CHART_HEIGHT: 300,
+        MAX_CHART_HEIGHT: 1400,
+        WEEKDAYS_VI: ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'],
+        SAMPLE_DATA: [
+          ["2026-10-20",6100000,13000000,1600000],["2026-10-21",6300000,11700000,2400000],
+          ["2026-10-22",6600000,14800000,3200000],["2026-10-23",6200000,11500000,1800000],
+          ["2026-10-24",6000000,15900000,2100000],["2026-10-25",7600000,21500000,3300000],
+          ["2026-10-26",6000000,14600000,2700000],["2026-10-27",5200000,11900000,2000000],
+          ["2026-10-28",6000000,12600000,2100000],["2026-10-29",5300000,14200000,2900000],
+          ["2026-10-30",6200000,14600000,3400000],["2026-10-31",6000000,12800000,2400000],
+          ["2026-11-01",7800000,21800000,3700000],["2026-11-02",6100000,13200000,2400000],
+          ["2026-11-03",6800000,11900000,2700000],["2026-11-04",6600000,9900000,1700000],
+          ["2026-11-05",6000000,14900000,2600000],["2026-11-06",6880000,15500000,3200000],
+          ["2026-11-07",6500000,15700000,3000000],["2026-11-08",9500000,18900000,3100000],
+          ["2026-11-09",5600000,12100000,2100000],["2026-11-10",5600000,12900000,2500000],
+          ["2026-11-11",7000000,13400000,3000000],["2026-11-12",6200000,12000000,2600000],
+          ["2026-11-13",6300000,12500000,4200000],["2026-11-14",6500000,17000000,3000000],
+          ["2026-11-15",8500000,20000000,3500000],["2026-11-16",6500000,15500000,3300000],
+          ["2026-11-17",6300000,12000000,3600000],["2026-11-18",5300000,12900000,4100000],
+          ["2026-11-19",6000000,13100000,3500000],["2026-11-20",8000000,16200000,3800000],
+          ["2026-11-21",6900000,16600000,4000000],["2026-11-22",7800000,19200000,4400000],
+          ["2026-11-23",6600000,13000000,2600000],["2026-11-24",7000000,18800000,3500000],
+          ["2026-11-25",5500000,12700000,3000000],["2026-11-26",7500000,12600000,2000000],
+          ["2026-11-27",5800000,12600000,2500000],["2026-11-28",6000000,18000000,2800000],
+          ["2026-11-29",7900000,20200000,3400000],["2026-11-30",6700000,12500000,2700000],
+          ["2026-12-01",6400000,12500000,3000000],["2026-12-02",6000000,13800000,4000000],
+          ["2026-12-03",6500000,14400000,3300000]
         ]
       };
-    }
 
-    function loadSheetFromWorkbook(sheetName) {
-      if (!state.workbook || !state.workbook.Sheets[sheetName]) return;
-      try {
-        const parsed = parseSheetData(state.workbook.Sheets[sheetName]);
-        state.shopNames = parsed.shopNames;
-        state.dates = parsed.dates;
-        state.dailySeries = parsed.dailySeries;
-        state.isSample = false;
+      /**
+       * =========================================================================
+       * 2. Utils — Các hàm tiện ích dùng chung
+       * =========================================================================
+       */
+      const Utils = {
+        $: (selector, root = document) => root.querySelector(selector),
+        $$: (selector, root = document) => Array.from(root.querySelectorAll(selector)),
 
-        recalculateAllMA7();
-        updateInfoBar();
-        renderChart(true);
-        setActiveRangeButton('all');
-        showToast(`Đã tải dữ liệu từ "${sheetName}" (${state.dates.length} ngày).`, 'success');
-      } catch (err) {
-        showToast(err.message || 'Lỗi khi đọc trang tính.', 'error');
-      }
-    }
+        formatVND(val) {
+          if (val === null || val === undefined || isNaN(val)) return 'Không có dữ liệu';
+          return Math.round(val).toLocaleString('vi-VN') + ' đ';
+        },
 
-    function handleExcelFile(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array', cellDates: false });
-          state.workbook = workbook;
-          state.fileName = file.name;
+        formatShortVND(val) {
+          if (val === 0) return '0';
+          const m = val / 1_000_000;
+          if (Math.abs(m) >= 1) {
+            return (Number.isInteger(m) ? m : m.toFixed(1).replace('.', ',')) + ' tr';
+          }
+          return Math.round(val / 1000) + ' k';
+        },
 
-          // Cập nhật dropdown chọn sheet
-          const sheetSelect = document.getElementById('sheetSelect');
-          sheetSelect.innerHTML = '';
-          workbook.SheetNames.forEach((name) => {
-            const opt = document.createElement('option');
-            opt.value = name;
-            opt.textContent = name;
-            sheetSelect.appendChild(opt);
-          });
-          sheetSelect.disabled = workbook.SheetNames.length <= 1;
+        formatDateVN(isoStr) {
+          if (!isoStr) return '--';
+          const parts = isoStr.split('-');
+          return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoStr;
+        },
 
-          // Tự động chọn sheet tốt nhất ("Trang tính7")
-          const bestSheet = findBestSheetName(workbook);
-          sheetSelect.value = bestSheet;
+        formatDateFullWithWeekday(isoStr) {
+          const parts = (isoStr || '').split('-');
+          if (parts.length !== 3) return isoStr || '--';
+          const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          const wd = CONFIG.WEEKDAYS_VI[d.getDay()] || '';
+          return `${wd}, ${parts[2]}/${parts[1]}/${parts[0]}`;
+        },
 
-          // Ẩn thông báo dữ liệu mẫu, hiện nút quay lại dữ liệu mẫu
-          document.getElementById('sampleNotice').classList.add('hidden');
-          document.getElementById('btnLoadSample').classList.remove('hidden');
+        toISODate(y, m, d) {
+          return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        },
 
-          loadSheetFromWorkbook(bestSheet);
-        } catch (err) {
-          console.error(err);
-          showToast('Không thể đọc file Excel. Vui lòng kiểm tra định dạng tệp (.xlsx, .xls, .csv).', 'error');
+        storageGet(key, fallback = '') {
+          try {
+            const val = localStorage.getItem(key);
+            return val !== null ? val : fallback;
+          } catch (_) {
+            return fallback;
+          }
+        },
+
+        storageSet(key, value) {
+          try {
+            localStorage.setItem(key, String(value));
+          } catch (_) {
+            // Bỏ qua nếu trình duyệt chặn localStorage
+          }
+        },
+
+        debounce(fn, delay = 100) {
+          let timer = null;
+          return (...args) => {
+            clearTimeout(timer);
+            timer = setTimeout(() => fn(...args), delay);
+          };
+        },
+
+        showToast(message, type = 'info') {
+          const container = Utils.$('#toastContainer');
+          const colors = {
+            success: 'bg-emerald-600 text-white',
+            error: 'bg-rose-600 text-white',
+            info: 'bg-slate-800 text-white'
+          };
+          const el = document.createElement('div');
+          el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+          el.textContent = message;
+          container.appendChild(el);
+          setTimeout(() => {
+            el.classList.add('opacity-0', '-translate-y-1.5');
+            setTimeout(() => el.remove(), 300);
+          }, 3800);
         }
       };
-      reader.onerror = function () {
-        showToast('Đã xảy ra lỗi khi đọc tệp từ máy tính.', 'error');
-      };
-      reader.readAsArrayBuffer(file);
-    }
 
-    function loadSampleData() {
-      state.workbook = null;
-      state.fileName = 'Dữ liệu mẫu (Trang tính7)';
-      state.isSample = true;
-      state.shopNames = ['Quán 1', 'Quán 2', 'Quán 3'];
-      state.dates = SAMPLE_DATA.map(r => r[0]);
-      state.dailySeries = [
-        SAMPLE_DATA.map(r => r[1]),
-        SAMPLE_DATA.map(r => r[2]),
-        SAMPLE_DATA.map(r => r[3])
-      ];
+      /**
+       * =========================================================================
+       * 3. DataParser — Bộ xử lý dữ liệu thống nhất cho Excel, CSV & Google Sheets
+       * =========================================================================
+       */
+      const DataParser = {
+        parseDate(val) {
+          if (val === null || val === undefined || val === '') return null;
 
-      const sheetSelect = document.getElementById('sheetSelect');
-      sheetSelect.innerHTML = '<option value="Trang tính7">Trang tính7 (Mẫu)</option>';
-      sheetSelect.disabled = true;
+          if (val instanceof Date && !isNaN(val.getTime())) {
+            return Utils.toISODate(val.getFullYear(), val.getMonth() + 1, val.getDate());
+          }
 
-      document.getElementById('sampleNotice').classList.remove('hidden');
-      document.getElementById('btnLoadSample').classList.add('hidden');
+          // Excel serial date
+          if (typeof val === 'number' && !isNaN(val)) {
+            if (val < 30000 || val > 80000) return null;
+            if (window.XLSX?.SSF?.parse_date_code) {
+              const p = XLSX.SSF.parse_date_code(val);
+              if (p?.y && p?.m && p?.d) return Utils.toISODate(p.y, p.m, p.d);
+            }
+            const d = new Date(Math.floor(val - 25569) * 86400 * 1000);
+            return !isNaN(d.getTime()) ? Utils.toISODate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) : null;
+          }
 
-      recalculateAllMA7();
-      updateInfoBar();
-      renderChart(true);
-      setActiveRangeButton('all');
-    }
+          if (typeof val === 'string') {
+            const s = val.trim();
+            if (!s) return null;
+            if (/tổng|total|ngày|date/i.test(s) && !/^Date\(/i.test(s)) return null;
 
-    /**
-     * =========================================================================
-     * CẬP NHẬT THANH THÔNG TIN & THẺ KPI ĐỘNG THEO KHOẢNG ZOOM
-     * =========================================================================
-     */
-    function updateInfoBar() {
-      document.getElementById('infoFileName').textContent = state.fileName;
-      if (state.dates.length > 0) {
-        const first = formatDateVN(state.dates[0]);
-        const last = formatDateVN(state.dates[state.dates.length - 1]);
-        document.getElementById('infoDateRange').textContent = `${first} → ${last}`;
-        document.getElementById('infoValidDays').textContent = `${state.dates.length.toLocaleString('vi-VN')} ngày`;
-      } else {
-        document.getElementById('infoDateRange').textContent = '--';
-        document.getElementById('infoValidDays').textContent = '0 ngày';
-      }
-    }
+            // Google Visualization API: Date(YYYY,M,D) với M là 0-indexed
+            let m = s.match(/^Date\(\s*(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})/i);
+            if (m) {
+              const y = +m[1], mo = +m[2] + 1, da = +m[3];
+              if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) return Utils.toISODate(y, mo, da);
+            }
 
-    function updateKPIs(startIdx, endIdx) {
-      if (!state.dates.length) return;
-      const sIdx = Math.max(0, Math.min(startIdx, state.dates.length - 1));
-      const eIdx = Math.max(sIdx, Math.min(endIdx, state.dates.length - 1));
-      state.zoomStartIdx = sIdx;
-      state.zoomEndIdx = eIdx;
+            // ISO YYYY-MM-DD hoặc YYYY/MM/DD
+            m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (m) {
+              const y = +m[1], mo = +m[2], da = +m[3];
+              if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) return Utils.toISODate(y, mo, da);
+            }
 
-      const totalDaysInWindow = eIdx - sIdx + 1;
-      document.getElementById('zoomRangeBadge').textContent =
-        `Đang xem: ${formatDateVN(state.dates[sIdx])} – ${formatDateVN(state.dates[eIdx])} (${totalDaysInWindow} ngày)`;
+            // DD/MM/YYYY hoặc DD-MM-YYYY
+            m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+            if (m) {
+              let da = +m[1], mo = +m[2], y = +m[3];
+              if (y < 100) y += 2000;
+              if (mo > 12 && da <= 12) [da, mo] = [mo, da];
+              if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) return Utils.toISODate(y, mo, da);
+            }
 
-      for (let shop = 0; shop < 3; shop++) {
-        document.getElementById(`kpiName${shop}`).textContent = state.shopNames[shop];
-
-        let sum = 0;
-        let count = 0;
-        let maxVal = -Infinity;
-        let maxDate = '';
-
-        const series = state.dailySeries[shop];
-        for (let i = sIdx; i <= eIdx; i++) {
-          const v = series[i];
-          if (v !== null && v !== undefined && !isNaN(v)) {
-            sum += v;
-            count++;
-            if (v > maxVal) {
-              maxVal = v;
-              maxDate = state.dates[i];
+            const d = new Date(s);
+            if (!isNaN(d.getTime()) && d.getFullYear() >= 1990 && d.getFullYear() <= 2100) {
+              return Utils.toISODate(d.getFullYear(), d.getMonth() + 1, d.getDate());
             }
           }
+          return null;
+        },
+
+        parseNumber(val) {
+          if (val === null || val === undefined || val === '') return null;
+          if (typeof val === 'number') return isNaN(val) ? null : val;
+          if (typeof val === 'string') {
+            const cleaned = val.trim().replace(/[đ₫vnd\s]/gi, '');
+            if (!cleaned) return null;
+            const normalized = cleaned.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.');
+            const num = Number(normalized);
+            return isNaN(num) ? null : num;
+          }
+          return null;
+        },
+
+        /**
+         * Chuẩn hóa ma trận 2 chiều thành { records: [{ date, q1, q2, q3 }], storeLabels: { q1, q2, q3 } }
+         */
+        normalizeRows(matrix) {
+          if (!Array.isArray(matrix) || matrix.length === 0) {
+            throw new Error('Trang tính trống, không có dữ liệu.');
+          }
+
+          // Tìm dòng tiêu đề
+          let headerIdx = -1;
+          for (let i = 0; i < Math.min(8, matrix.length); i++) {
+            const row = matrix[i];
+            if (!Array.isArray(row)) continue;
+            const text = row.map(c => String(c || '').toLowerCase()).join(' ');
+            if (text.includes('ngày') || text.includes('date')) {
+              headerIdx = i;
+              break;
+            }
+          }
+
+          const headerRow = headerIdx >= 0 ? matrix[headerIdx] : [];
+          let dateCol = headerRow.findIndex(c => /ngày|date/i.test(String(c || '')));
+          if (dateCol < 0) dateCol = 0;
+
+          const storeLabels = {};
+          const storeCols = {};
+          let colCursor = 0;
+          CONFIG.STORES.forEach((store) => {
+            while (colCursor === dateCol) colCursor++;
+            storeCols[store.key] = colCursor;
+            const rawHeader = headerRow[colCursor];
+            storeLabels[store.key] = rawHeader && String(rawHeader).trim() ? String(rawHeader).trim() : store.label;
+            colCursor++;
+          });
+
+          const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
+          const records = [];
+
+          for (let i = startRow; i < matrix.length; i++) {
+            const row = matrix[i];
+            if (!Array.isArray(row) || row.length === 0) continue;
+
+            const isoDate = this.parseDate(row[dateCol]);
+            if (!isoDate) continue; // Bỏ qua dòng "Tổng" hoặc dòng không hợp lệ
+
+            const rec = { date: isoDate };
+            CONFIG.STORES.forEach((store) => {
+              rec[store.key] = this.parseNumber(row[storeCols[store.key]]);
+            });
+            records.push(rec);
+          }
+
+          if (records.length === 0) {
+            throw new Error('Không tìm thấy dòng ngày hợp lệ nào. Hãy kiểm tra lại định dạng cột Ngày.');
+          }
+
+          records.sort((a, b) => a.date.localeCompare(b.date));
+
+          const isEmptyRow = (r) => CONFIG.STORES.every(s => r[s.key] === null);
+          while (records.length && isEmptyRow(records[records.length - 1])) records.pop();
+          while (records.length && isEmptyRow(records[0])) records.shift();
+
+          if (records.length === 0) {
+            throw new Error('Tất cả các dòng ngày đều chưa có số liệu doanh thu.');
+          }
+
+          return { records, storeLabels };
+        },
+
+        calculateMA(values, windowSize = 7) {
+          return values.map((val, i) => {
+            if (val === null || val === undefined) return null;
+            let sum = 0;
+            let count = 0;
+            const start = Math.max(0, i - windowSize + 1);
+            for (let j = start; j <= i; j++) {
+              if (values[j] !== null && values[j] !== undefined) {
+                sum += values[j];
+                count++;
+              }
+            }
+            return count > 0 ? Math.round(sum / count) : null;
+          });
+        },
+
+        computeStats(records, storeKey) {
+          let total = 0;
+          let count = 0;
+          let maxVal = -Infinity;
+          let maxDate = '';
+
+          for (let i = 0; i < records.length; i++) {
+            const v = records[i][storeKey];
+            if (v !== null && v !== undefined && !isNaN(v)) {
+              total += v;
+              count++;
+              if (v > maxVal) {
+                maxVal = v;
+                maxDate = records[i].date;
+              }
+            }
+          }
+
+          return {
+            total: count > 0 ? total : 0,
+            avg: count > 0 ? total / count : 0,
+            maxVal: count > 0 ? maxVal : 0,
+            maxDate: count > 0 ? maxDate : '',
+            validDays: count
+          };
         }
+      };
 
-        document.getElementById(`kpiDays${shop}`).textContent = `${count} ngày`;
-        document.getElementById(`kpiTotal${shop}`).textContent = count > 0 ? formatVND(sum) : '0 đ';
-        document.getElementById(`kpiAvg${shop}`).textContent = count > 0 ? formatVND(sum / count) : '0 đ';
-        document.getElementById(`kpiMax${shop}`).textContent = count > 0 ? formatVND(maxVal) : '0 đ';
-        document.getElementById(`kpiMaxDate${shop}`).textContent = count > 0 ? formatDateVN(maxDate) : '--';
-      }
-    }
+      /**
+       * =========================================================================
+       * 4. DataSourceService — Tải dữ liệu từ Excel / CSV / Google Sheets
+       * =========================================================================
+       */
+      const DataSourceService = {
+        findBestSheetName(workbook, preferredSheet = 'Trang tính7') {
+          const names = workbook.SheetNames || [];
+          if (!names.length) return null;
 
-    /**
-     * =========================================================================
-     * VẼ & CẬP NHẬT BIỂU ĐỒ APACHE ECHARTS
-     * =========================================================================
-     */
-    function buildLegendSelected() {
-      const selected = {};
-      for (let i = 0; i < 3; i++) {
-        const dailyName = state.shopNames[i];
-        const ma7Name = `${state.shopNames[i]} (MA 7 ngày)`;
-        if (state.displayMode === 'all') {
-          selected[dailyName] = true;
-          selected[ma7Name] = true;
-        } else if (state.displayMode === 'ma7') {
-          selected[dailyName] = false;
-          selected[ma7Name] = true;
-        } else if (state.displayMode === 'daily') {
-          selected[dailyName] = true;
-          selected[ma7Name] = false;
+          if (preferredSheet && names.includes(preferredSheet)) return preferredSheet;
+
+          const exactMatch = names.find((name) => {
+            const norm = name.toLowerCase().replace(/\s+/g, '');
+            return norm === 'trangtính7' || norm === 'trangtinh7';
+          });
+          if (exactMatch) return exactMatch;
+
+          for (const name of names) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, range: 0, defval: null }).slice(0, 5);
+            for (const row of rows) {
+              if (!Array.isArray(row)) continue;
+              const txt = row.map(c => String(c || '').toLowerCase()).join(' ');
+              if (txt.includes('ngày') && (txt.includes('quán 1') || txt.includes('quán 2') || txt.includes('quán 3'))) {
+                return name;
+              }
+            }
+          }
+          return names[0];
+        },
+
+        parseWorkbookSheet(workbook, sheetName) {
+          const sheet = workbook.Sheets[sheetName];
+          if (!sheet) throw new Error(`Không tìm thấy trang tính "${sheetName}".`);
+          const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: null });
+          return DataParser.normalizeRows(matrix);
+        },
+
+        loadExcel(file, preferredSheet = 'Trang tính7') {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              try {
+                const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false });
+                const selectedSheet = this.findBestSheetName(workbook, preferredSheet);
+                const parsed = this.parseWorkbookSheet(workbook, selectedSheet);
+                resolve({
+                  workbook,
+                  sheetNames: workbook.SheetNames,
+                  selectedSheet,
+                  ...parsed
+                });
+              } catch (err) {
+                reject(err);
+              }
+            };
+            reader.onerror = () => reject(new Error('Không thể đọc tệp từ máy tính.'));
+            reader.readAsArrayBuffer(file);
+          });
+        },
+
+        fetchGvizJsonp(spreadsheetId, { sheetName = null, gid = null } = {}, timeoutMs = 10000) {
+          return new Promise((resolve, reject) => {
+            const cbName = `__gvizCb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+            let scriptEl = null;
+            let timerId = null;
+
+            const cleanup = () => {
+              clearTimeout(timerId);
+              if (scriptEl?.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+              try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+            };
+
+            window[cbName] = (res) => {
+              cleanup();
+              if (!res || res.status === 'error') {
+                const msg = res?.errors?.[0]?.detailed_message || res?.errors?.[0]?.message || 'Không thể đọc trang tính này.';
+                return reject(new Error(msg));
+              }
+              resolve(res);
+            };
+
+            let url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=responseHandler:${cbName}`;
+            if (sheetName) url += `&sheet=${encodeURIComponent(sheetName)}`;
+            else if (gid !== null && gid !== '') url += `&gid=${encodeURIComponent(gid)}`;
+
+            scriptEl = document.createElement('script');
+            scriptEl.src = url;
+            scriptEl.async = true;
+            scriptEl.onerror = () => {
+              cleanup();
+              reject(new Error('Không thể kết nối Google Sheets. Hãy kiểm tra mạng hoặc bật quyền "Bất kỳ ai có đường liên kết (Người xem)".'));
+            };
+
+            timerId = setTimeout(() => {
+              cleanup();
+              reject(new Error('Quá thời gian chờ (10 giây). File có thể chưa bật quyền xem công khai.'));
+            }, timeoutMs);
+
+            document.head.appendChild(scriptEl);
+          });
+        },
+
+        gvizTableToMatrix(table) {
+          if (!table || !Array.isArray(table.rows)) return [];
+          const cols = table.cols || [];
+          const headerRow = cols.map(c => (c?.label ? String(c.label).trim() : ''));
+          const hasHeaderLabels = headerRow.some(Boolean);
+          const matrix = hasHeaderLabels ? [headerRow] : [];
+
+          table.rows.forEach((r) => {
+            const cells = r?.c || [];
+            matrix.push(cells.map(cell => (cell ? (cell.v ?? cell.f ?? null) : null)));
+          });
+          return matrix;
+        },
+
+        async loadGoogleSheet(rawUrl, customSheetName = '') {
+          const url = (rawUrl || '').trim();
+          if (!url) throw new Error('Vui lòng nhập đường link Google Sheet.');
+
+          // Trường hợp 1: Link xuất bản CSV
+          if (/[?&](output=csv|format=csv)/i.test(url) || /\.csv(\?|$)/i.test(url)) {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`Không thể tải CSV (mã lỗi ${res.status}).`);
+            const csvText = await res.text();
+            const wb = XLSX.read(csvText, { type: 'string' });
+            const parsed = this.parseWorkbookSheet(wb, wb.SheetNames[0]);
+            return { selectedSheet: 'CSV Online', ...parsed };
+          }
+
+          // Trường hợp 2: Link Google Sheets chuẩn (JSONP gviz)
+          const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+          if (!idMatch) {
+            throw new Error('Link không đúng định dạng Google Sheets (phải chứa /spreadsheets/d/... hoặc link CSV).');
+          }
+          const spreadsheetId = idMatch[1];
+          const gidMatch = url.match(/[#?&]gid=(\d+)/);
+          const gid = gidMatch ? gidMatch[1] : null;
+
+          let gvizRes;
+          let usedSheetLabel = '';
+
+          if (customSheetName) {
+            gvizRes = await this.fetchGvizJsonp(spreadsheetId, { sheetName: customSheetName });
+            usedSheetLabel = customSheetName;
+          } else if (gid) {
+            gvizRes = await this.fetchGvizJsonp(spreadsheetId, { gid });
+            usedSheetLabel = `gid=${gid}`;
+          } else {
+            try {
+              gvizRes = await this.fetchGvizJsonp(spreadsheetId, { sheetName: 'Trang tính7' });
+              usedSheetLabel = 'Trang tính7';
+            } catch (_) {
+              gvizRes = await this.fetchGvizJsonp(spreadsheetId, {});
+              usedSheetLabel = 'Trang đầu tiên';
+            }
+          }
+
+          const matrix = this.gvizTableToMatrix(gvizRes.table);
+          const parsed = DataParser.normalizeRows(matrix);
+          return { selectedSheet: usedSheetLabel, ...parsed };
         }
-      }
-      return selected;
-    }
+      };
 
-    function renderChart(resetZoom = false) {
-      const chartDom = document.getElementById('revenueChart');
-      if (!state.chart) {
-        state.chart = echarts.init(chartDom);
+      /**
+       * =========================================================================
+       * 5. KpiRenderer — Render động 3 thẻ KPI từ CONFIG.STORES
+       * =========================================================================
+       */
+      const KpiRenderer = {
+        init() {
+          const grid = Utils.$('#kpiGrid');
+          grid.innerHTML = CONFIG.STORES.map((store) => `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 relative overflow-hidden">
+              <div class="absolute top-0 left-0 w-1.5 h-full" style="background-color: ${store.color};"></div>
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full" style="background-color: ${store.color};"></span>
+                  <h3 id="kpiName_${store.key}" class="font-bold text-slate-900 text-base">${store.label}</h3>
+                </div>
+                <span id="kpiDays_${store.key}" class="text-xs font-medium px-2.5 py-1 rounded-full ${store.badgeBg}">0 ngày</span>
+              </div>
+              <div class="space-y-2.5">
+                <div>
+                  <div class="text-xs text-slate-500">Tổng doanh thu</div>
+                  <div id="kpiTotal_${store.key}" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">0 đ</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                  <div>
+                    <div class="text-xs text-slate-500">Trung bình / ngày</div>
+                    <div id="kpiAvg_${store.key}" class="text-sm font-semibold text-slate-800 mt-0.5">0 đ</div>
+                  </div>
+                  <div>
+                    <div class="text-xs text-slate-500">Ngày cao nhất</div>
+                    <div id="kpiMax_${store.key}" class="text-sm font-semibold mt-0.5" style="color: ${store.color};">0 đ</div>
+                    <div id="kpiMaxDate_${store.key}" class="text-[11px] text-slate-400">--</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `).join('');
+        },
 
-        // Lắng nghe sự kiện Zoom/Pan để cập nhật KPI động theo thời gian thực
-        state.chart.on('datazoom', () => {
-          const opt = state.chart.getOption();
-          if (!opt || !opt.dataZoom || !opt.dataZoom.length) return;
-          const dz = opt.dataZoom[0];
-          const total = state.dates.length;
-          if (total === 0) return;
+        update(records, storeLabels, startIdx, endIdx) {
+          if (!records.length) return;
+          const sIdx = Math.max(0, Math.min(startIdx, records.length - 1));
+          const eIdx = Math.max(sIdx, Math.min(endIdx, records.length - 1));
+          const slice = records.slice(sIdx, eIdx + 1);
 
+          Utils.$('#zoomRangeBadge').textContent =
+            `Đang xem: ${Utils.formatDateVN(records[sIdx].date)} – ${Utils.formatDateVN(records[eIdx].date)} (${slice.length} ngày)`;
+
+          CONFIG.STORES.forEach((store) => {
+            const stats = DataParser.computeStats(slice, store.key);
+            Utils.$(`#kpiName_${store.key}`).textContent = storeLabels[store.key] || store.label;
+            Utils.$(`#kpiDays_${store.key}`).textContent = `${stats.validDays} ngày`;
+            Utils.$(`#kpiTotal_${store.key}`).textContent = stats.validDays ? Utils.formatVND(stats.total) : '0 đ';
+            Utils.$(`#kpiAvg_${store.key}`).textContent = stats.validDays ? Utils.formatVND(stats.avg) : '0 đ';
+            Utils.$(`#kpiMax_${store.key}`).textContent = stats.validDays ? Utils.formatVND(stats.maxVal) : '0 đ';
+            Utils.$(`#kpiMaxDate_${store.key}`).textContent = stats.validDays ? Utils.formatDateVN(stats.maxDate) : '--';
+          });
+        }
+      };
+
+      /**
+       * =========================================================================
+       * 6. ChartManager — Quản lý Apache ECharts & ResizeObserver
+       * =========================================================================
+       */
+      const ChartManager = {
+        instance: null,
+        resizeObserver: null,
+        records: [],
+        storeLabels: {},
+        displayMode: 'all',
+        connectNulls: false,
+        onZoomChange: null,
+
+        init(containerEl, onZoomChange) {
+          this.onZoomChange = onZoomChange;
+          this.instance = echarts.init(containerEl);
+
+          this.instance.on('datazoom', () => this.emitZoomRange());
+
+          // ResizeObserver giúp ECharts co giãn mượt khi kéo dãn, toàn màn hình hoặc xoay màn hình
+          this.resizeObserver = new ResizeObserver(() => {
+            if (this.instance) this.instance.resize();
+          });
+          this.resizeObserver.observe(containerEl);
+        },
+
+        emitZoomRange() {
+          if (!this.instance || !this.records.length || !this.onZoomChange) return;
+          const dz = this.instance.getOption()?.dataZoom?.[0];
+          if (!dz) return;
+          const total = this.records.length;
           let sIdx = 0;
           let eIdx = total - 1;
+
           if (typeof dz.startValue === 'number' && typeof dz.endValue === 'number') {
             sIdx = Math.round(dz.startValue);
             eIdx = Math.round(dz.endValue);
@@ -835,362 +919,617 @@
             sIdx = Math.round((dz.start / 100) * (total - 1));
             eIdx = Math.round((dz.end / 100) * (total - 1));
           }
-          updateKPIs(sIdx, eIdx);
-        });
+          this.onZoomChange(sIdx, eIdx);
+        },
 
-        // Tự động co giãn khi đổi kích thước màn hình
-        window.addEventListener('resize', () => {
-          if (state.chart) state.chart.resize();
-        });
-      }
+        buildLegendSelected() {
+          const selected = {};
+          CONFIG.STORES.forEach((store) => {
+            const label = this.storeLabels[store.key] || store.label;
+            const maLabel = `${label} (MA 7 ngày)`;
+            selected[label] = this.displayMode !== 'ma7';
+            selected[maLabel] = this.displayMode !== 'daily';
+          });
+          return selected;
+        },
 
-      // Giữ nguyên vị trí zoom hiện tại nếu không yêu cầu reset
-      let startPct = 0;
-      let endPct = 100;
-      if (!resetZoom && state.chart.getOption()?.dataZoom?.length) {
-        const curDz = state.chart.getOption().dataZoom[0];
-        if (typeof curDz.start === 'number') startPct = curDz.start;
-        if (typeof curDz.end === 'number') endPct = curDz.end;
-      }
+        render(records, storeLabels, resetZoom = false) {
+          this.records = records;
+          this.storeLabels = storeLabels;
+          const dates = records.map(r => r.date);
 
-      const seriesList = [];
-      const legendData = [];
-
-      for (let i = 0; i < 3; i++) {
-        const dailyName = state.shopNames[i];
-        const ma7Name = `${state.shopNames[i]} (MA 7 ngày)`;
-        legendData.push(dailyName, ma7Name);
-
-        // Đường doanh thu ngày: nét mảnh, mờ nhẹ
-        seriesList.push({
-          name: dailyName,
-          type: 'line',
-          data: state.dailySeries[i],
-          smooth: false,
-          showSymbol: false,
-          symbolSize: 5,
-          connectNulls: state.connectNulls,
-          itemStyle: { color: SHOP_COLORS[i].daily },
-          lineStyle: {
-            width: 1.5,
-            opacity: 0.55,
-            color: SHOP_COLORS[i].daily
-          },
-          emphasis: {
-            focus: 'series',
-            lineStyle: { width: 2.5, opacity: 1 }
+          let startPct = 0;
+          let endPct = 100;
+          if (!resetZoom && this.instance?.getOption()?.dataZoom?.length) {
+            const cur = this.instance.getOption().dataZoom[0];
+            if (typeof cur.start === 'number') startPct = cur.start;
+            if (typeof cur.end === 'number') endPct = cur.end;
           }
-        });
 
-        // Đường Moving Average 7 ngày: nét đậm, mượt, sắc nét
-        seriesList.push({
-          name: ma7Name,
-          type: 'line',
-          data: state.ma7Series[i],
-          smooth: true,
-          showSymbol: false,
-          symbolSize: 6,
-          connectNulls: state.connectNulls,
-          itemStyle: { color: SHOP_COLORS[i].ma7 },
-          lineStyle: {
-            width: 3,
-            opacity: 1,
-            color: SHOP_COLORS[i].ma7
-          },
-          emphasis: {
-            focus: 'series',
-            lineStyle: { width: 4 }
-          },
-          z: 5
-        });
-      }
+          const legendData = [];
+          const series = [];
 
-      const option = {
-        animationDuration: 450,
-        tooltip: {
-          trigger: 'axis',
-          backgroundColor: 'rgba(255, 255, 255, 0.96)',
-          borderColor: '#e2e8f0',
-          borderWidth: 1,
-          padding: [10, 14],
-          textStyle: { color: '#1e293b', fontSize: 12.5, fontFamily: 'Inter, sans-serif' },
-          axisPointer: {
-            type: 'cross',
-            lineStyle: { color: '#94a3b8', type: 'dashed' },
-            crossStyle: { color: '#94a3b8' },
-            label: {
-              backgroundColor: '#334155',
-              formatter: (params) => {
-                if (params.axisDimension === 'x') return formatDateVN(params.value);
-                return formatMillions(params.value);
-              }
-            }
-          },
-          formatter: function (params) {
-            if (!params || !params.length) return '';
-            const isoDate = params[0].axisValue;
-            let html = `<div style="font-weight:700;margin-bottom:8px;color:#0f172a;border-bottom:1px solid #f1f5f9;padding-bottom:6px;">
-              ${formatDateFullWithWeekday(isoDate)}
-            </div>`;
-            html += `<div style="display:grid;gap:5px;">`;
-            params.forEach((p) => {
-              const isMA = p.seriesName.includes('(MA 7 ngày)');
-              const valStr = p.value !== null && p.value !== undefined ? formatVND(p.value) : '<span style="color:#94a3b8;">--</span>';
-              const weight = isMA ? '700' : '500';
-              html += `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:18px;">
-                  <span style="display:flex;align-items:center;gap:6px;font-weight:${weight};">
-                    <span style="display:inline-block;width:10px;height:${isMA ? '3px' : '2px'};background:${p.color};border-radius:2px;"></span>
-                    ${p.seriesName}
-                  </span>
-                  <span style="font-weight:${weight};font-variant-numeric:tabular-nums;color:${isMA ? '#0f172a' : '#475569'};">
-                    ${valStr}
-                  </span>
-                </div>`;
+          // Sinh động 6 series từ CONFIG.STORES
+          CONFIG.STORES.forEach((store) => {
+            const label = storeLabels[store.key] || store.label;
+            const maLabel = `${label} (MA 7 ngày)`;
+            const dailyValues = records.map(r => r[store.key]);
+            const ma7Values = DataParser.calculateMA(dailyValues, 7);
+
+            legendData.push(label, maLabel);
+
+            series.push({
+              name: label,
+              type: 'line',
+              data: dailyValues,
+              smooth: false,
+              showSymbol: false,
+              symbolSize: 5,
+              connectNulls: this.connectNulls,
+              itemStyle: { color: store.color },
+              lineStyle: { width: 1.5, color: store.softColor },
+              emphasis: { focus: 'series', lineStyle: { width: 2.5, color: store.color } }
             });
-            html += `</div>`;
-            return html;
-          }
-        },
-        legend: {
-          type: 'scroll',
-          top: 4,
-          left: 0,
-          right: 110,
-          itemGap: 14,
-          textStyle: { color: '#334155', fontSize: 12, fontFamily: 'Inter, sans-serif' },
-          data: legendData,
-          selected: buildLegendSelected()
-        },
-        toolbox: {
-          right: 4,
-          top: 0,
-          feature: {
-            dataZoom: {
-              yAxisIndex: 'none',
-              title: { zoom: 'Phóng to vùng chọn', back: 'Hoàn tác Zoom' }
+
+            series.push({
+              name: maLabel,
+              type: 'line',
+              data: ma7Values,
+              smooth: true,
+              showSymbol: false,
+              symbolSize: 6,
+              connectNulls: this.connectNulls,
+              itemStyle: { color: store.color },
+              lineStyle: { width: 3, color: store.color },
+              emphasis: { focus: 'series', lineStyle: { width: 4 } },
+              z: 5
+            });
+          });
+
+          const option = {
+            animationDuration: 400,
+            tooltip: {
+              trigger: 'axis',
+              backgroundColor: 'rgba(255, 255, 255, 0.96)',
+              borderColor: '#e2e8f0',
+              borderWidth: 1,
+              padding: [10, 14],
+              textStyle: { color: '#1e293b', fontSize: 12.5, fontFamily: 'Inter, sans-serif' },
+              axisPointer: {
+                type: 'cross',
+                lineStyle: { color: '#94a3b8', type: 'dashed' },
+                crossStyle: { color: '#94a3b8' },
+                label: {
+                  backgroundColor: '#334155',
+                  formatter: (p) => p.axisDimension === 'x' ? Utils.formatDateVN(p.value) : Utils.formatShortVND(p.value)
+                }
+              },
+              formatter: (params) => {
+                if (!params?.length) return '';
+                const header = `<div style="font-weight:700;margin-bottom:8px;color:#0f172a;border-bottom:1px solid #f1f5f9;padding-bottom:6px;">
+                  ${Utils.formatDateFullWithWeekday(params[0].axisValue)}
+                </div>`;
+                const rows = params.map((p) => {
+                  const isMA = p.seriesName.includes('(MA 7 ngày)');
+                  const valStr = p.value !== null && p.value !== undefined ? Utils.formatVND(p.value) : '<span style="color:#94a3b8;">--</span>';
+                  const weight = isMA ? '700' : '500';
+                  return `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:18px;">
+                      <span style="display:flex;align-items:center;gap:6px;font-weight:${weight};">
+                        <span style="display:inline-block;width:10px;height:${isMA ? '3px' : '2px'};background:${p.color};border-radius:2px;"></span>
+                        ${p.seriesName}
+                      </span>
+                      <span style="font-weight:${weight};font-variant-numeric:tabular-nums;color:${isMA ? '#0f172a' : '#475569'};">${valStr}</span>
+                    </div>`;
+                }).join('');
+                return `${header}<div style="display:grid;gap:5px;">${rows}</div>`;
+              }
             },
-            restore: { title: 'Khôi phục mặc định' },
-            saveAsImage: {
-              title: 'Tải ảnh PNG',
-              name: 'bieu-do-doanh-thu-3-quan',
-              pixelRatio: 2
-            }
+            legend: {
+              type: 'scroll',
+              top: 4,
+              left: 0,
+              right: 12,
+              itemGap: 14,
+              textStyle: { color: '#334155', fontSize: 12, fontFamily: 'Inter, sans-serif' },
+              data: legendData,
+              selected: this.buildLegendSelected()
+            },
+            grid: {
+              left: '14px',
+              right: '20px',
+              top: '50px',
+              bottom: '70px',
+              containLabel: true
+            },
+            xAxis: {
+              type: 'category',
+              boundaryGap: false,
+              data: dates,
+              axisLine: { lineStyle: { color: '#cbd5e1' } },
+              axisLabel: { color: '#64748b', fontSize: 11.5, formatter: (v) => Utils.formatDateVN(v) }
+            },
+            yAxis: {
+              type: 'value',
+              name: 'Doanh thu',
+              nameTextStyle: { color: '#64748b', fontSize: 11.5, padding: [0, 0, 0, 10] },
+              splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+              axisLabel: { color: '#64748b', fontSize: 11.5, formatter: (v) => Utils.formatShortVND(v) }
+            },
+            dataZoom: [
+              { type: 'inside', start: startPct, end: endPct, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: false },
+              {
+                type: 'slider',
+                start: startPct,
+                end: endPct,
+                height: 30,
+                bottom: 12,
+                borderColor: '#e2e8f0',
+                backgroundColor: '#f8fafc',
+                fillerColor: 'rgba(37, 99, 235, 0.14)',
+                handleStyle: { color: '#2563eb', borderColor: '#2563eb' },
+                textStyle: { color: '#64748b', fontSize: 11 },
+                labelFormatter: (_, val) => Utils.formatDateVN(val)
+              }
+            ],
+            series
+          };
+
+          this.instance.setOption(option, true);
+          const total = records.length;
+          if (total > 0 && this.onZoomChange) {
+            this.onZoomChange(Math.round((startPct / 100) * (total - 1)), Math.round((endPct / 100) * (total - 1)));
           }
         },
-        grid: {
-          left: '14px',
-          right: '20px',
-          top: '56px',
-          bottom: '72px',
-          containLabel: true
-        },
-        xAxis: {
-          type: 'category',
-          boundaryGap: false,
-          data: state.dates,
-          axisLine: { lineStyle: { color: '#cbd5e1' } },
-          axisLabel: {
-            color: '#64748b',
-            fontSize: 11.5,
-            formatter: (val) => formatDateVN(val)
+
+        setDisplayMode(mode) {
+          this.displayMode = mode;
+          if (this.instance) {
+            this.instance.setOption({ legend: { selected: this.buildLegendSelected() } });
           }
         },
-        yAxis: {
-          type: 'value',
-          name: 'Doanh thu',
-          nameTextStyle: { color: '#64748b', fontSize: 11.5, padding: [0, 0, 0, 10] },
-          splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
-          axisLabel: {
-            color: '#64748b',
-            fontSize: 11.5,
-            formatter: (val) => formatMillions(val)
-          }
+
+        setConnectNulls(flag) {
+          this.connectNulls = flag;
+          if (this.records.length) this.render(this.records, this.storeLabels, false);
         },
-        dataZoom: [
-          {
-            type: 'inside',
-            start: startPct,
-            end: endPct,
-            zoomOnMouseWheel: true,
-            moveOnMouseMove: true,
-            moveOnMouseWheel: false
-          },
-          {
-            type: 'slider',
-            start: startPct,
-            end: endPct,
-            height: 30,
-            bottom: 14,
-            borderColor: '#e2e8f0',
-            backgroundColor: '#f8fafc',
-            fillerColor: 'rgba(37, 99, 235, 0.14)',
-            handleStyle: { color: '#2563eb', borderColor: '#2563eb' },
-            textStyle: { color: '#64748b', fontSize: 11 },
-            labelFormatter: (idx, val) => formatDateVN(val)
-          }
-        ],
-        series: seriesList
+
+        zoomToDays(days) {
+          if (!this.instance || !this.records.length) return;
+          const total = this.records.length;
+          const startIdx = days ? Math.max(0, total - days) : 0;
+          const endIdx = total - 1;
+          this.instance.dispatchAction({ type: 'dataZoom', startValue: startIdx, endValue: endIdx });
+          if (this.onZoomChange) this.onZoomChange(startIdx, endIdx);
+        },
+
+        exportPNG() {
+          if (!this.instance) return;
+          const dataUrl = this.instance.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
+          const link = document.createElement('a');
+          link.href = dataUrl;
+          link.download = 'bieu-do-doanh-thu-3-quan.png';
+          link.click();
+          Utils.showToast('Đã xuất ảnh biểu đồ PNG.', 'success');
+        }
       };
 
-      state.chart.setOption(option, true);
+      /**
+       * =========================================================================
+       * 7. ViewportController — Quản lý Toàn màn hình & Kéo dãn chiều dọc
+       * =========================================================================
+       */
+      const ViewportController = {
+        isFullscreen: false,
+        currentHeight: CONFIG.DEFAULT_CHART_HEIGHT,
+        isDragging: false,
+        startY: 0,
+        startHeight: 0,
 
-      // Cập nhật KPI tương ứng với vùng đang hiển thị
-      const total = state.dates.length;
-      if (total > 0) {
-        const sIdx = Math.round((startPct / 100) * (total - 1));
-        const eIdx = Math.round((endPct / 100) * (total - 1));
-        updateKPIs(sIdx, eIdx);
-      }
-    }
+        init() {
+          this.chartCard = Utils.$('#chartCard');
+          this.chartWrapper = Utils.$('#chartWrapper');
+          this.resizeHandle = Utils.$('#resizeHandle');
+          this.heightBadge = Utils.$('#resizeHeightBadge');
+          this.btnFullscreen = Utils.$('#btnToggleFullscreen');
+          this.iconEnterFs = Utils.$('#iconEnterFs');
+          this.iconExitFs = Utils.$('#iconExitFs');
+          this.labelFs = Utils.$('#labelFullscreen');
 
-    /**
-     * =========================================================================
-     * ĐIỀU KHIỂN KHOẢNG THỜI GIAN & BỘ LỌC HIỂN THỊ
-     * =========================================================================
-     */
-    function setActiveRangeButton(rangeKey) {
-      document.querySelectorAll('.range-btn').forEach((btn) => {
-        if (btn.dataset.range === rangeKey) {
-          btn.className = 'range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white shadow-sm transition cursor-pointer';
-        } else {
-          btn.className = 'range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer';
+          // Khôi phục chiều cao từ localStorage
+          const savedHeight = parseInt(Utils.storageGet(CONFIG.STORAGE_KEYS.chartHeight, ''), 10);
+          if (!isNaN(savedHeight)) {
+            this.setChartHeight(savedHeight, false);
+          } else {
+            this.setChartHeight(CONFIG.DEFAULT_CHART_HEIGHT, false);
+          }
+
+          this.bindFullscreenEvents();
+          this.bindResizeEvents();
+        },
+
+        setChartHeight(px, persist = true) {
+          const clamped = Math.max(CONFIG.MIN_CHART_HEIGHT, Math.min(CONFIG.MAX_CHART_HEIGHT, Math.round(px)));
+          this.currentHeight = clamped;
+          this.chartWrapper.style.height = `${clamped}px`;
+          this.heightBadge.textContent = `${clamped} px`;
+          if (persist) Utils.storageSet(CONFIG.STORAGE_KEYS.chartHeight, clamped);
+        },
+
+        toggleFullscreen(forceState = null) {
+          const nextState = forceState !== null ? forceState : !this.isFullscreen;
+          if (nextState === this.isFullscreen) return;
+
+          this.isFullscreen = nextState;
+          this.chartCard.classList.toggle('chart-fullscreen', this.isFullscreen);
+          document.body.classList.toggle('overflow-hidden', this.isFullscreen);
+
+          this.iconEnterFs.classList.toggle('hidden', this.isFullscreen);
+          this.iconExitFs.classList.toggle('hidden', !this.isFullscreen);
+          this.labelFs.textContent = this.isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+
+          // Progressive enhancement với Fullscreen API (an toàn trong iframe)
+          if (this.isFullscreen) {
+            if (this.chartCard.requestFullscreen) {
+              this.chartCard.requestFullscreen().catch(() => {});
+            }
+          } else if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        },
+
+        bindFullscreenEvents() {
+          this.btnFullscreen.addEventListener('click', () => this.toggleFullscreen());
+
+          // Hỗ trợ phím ESC để thoát toàn màn hình
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.isFullscreen) {
+              this.toggleFullscreen(false);
+            }
+          });
+
+          // Đồng bộ nếu người dùng thoát Fullscreen bằng phím ESC của trình duyệt
+          document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && this.isFullscreen) {
+              this.toggleFullscreen(false);
+            }
+          });
+        },
+
+        bindResizeEvents() {
+          const handle = this.resizeHandle;
+
+          handle.addEventListener('pointerdown', (e) => {
+            if (this.isFullscreen) return;
+            this.isDragging = true;
+            this.startY = e.clientY;
+            this.startHeight = this.chartWrapper.getBoundingClientRect().height;
+            handle.setPointerCapture(e.pointerId);
+            this.heightBadge.classList.remove('hidden');
+            this.heightBadge.textContent = `${Math.round(this.startHeight)} px`;
+            document.body.classList.add('select-none');
+          });
+
+          handle.addEventListener('pointermove', (e) => {
+            if (!this.isDragging) return;
+            const deltaY = e.clientY - this.startY;
+            this.setChartHeight(this.startHeight + deltaY, false);
+          });
+
+          const endDrag = (e) => {
+            if (!this.isDragging) return;
+            this.isDragging = false;
+            if (handle.hasPointerCapture(e.pointerId)) {
+              handle.releasePointerCapture(e.pointerId);
+            }
+            this.heightBadge.classList.add('hidden');
+            document.body.classList.remove('select-none');
+            Utils.storageSet(CONFIG.STORAGE_KEYS.chartHeight, this.currentHeight);
+          };
+
+          handle.addEventListener('pointerup', endDrag);
+          handle.addEventListener('pointercancel', endDrag);
+
+          // Nhấn đúp để đặt lại chiều cao mặc định
+          handle.addEventListener('dblclick', () => {
+            this.setChartHeight(CONFIG.DEFAULT_CHART_HEIGHT, true);
+            Utils.showToast(`Đã đặt lại chiều cao biểu đồ về ${CONFIG.DEFAULT_CHART_HEIGHT}px.`, 'info');
+          });
         }
-      });
-    }
+      };
 
-    function applyQuickRange(rangeKey) {
-      if (!state.chart || !state.dates.length) return;
-      const total = state.dates.length;
-      let startIdx = 0;
-      const endIdx = total - 1;
+      /**
+       * =========================================================================
+       * 8. App — Điều phối chính toàn bộ ứng dụng
+       * =========================================================================
+       */
+      const App = {
+        workbook: null,
+        records: [],
+        storeLabels: {},
+        sourceLabel: 'Dữ liệu mẫu (Trang tính7)',
 
-      if (rangeKey !== 'all') {
-        const days = parseInt(rangeKey, 10);
-        if (!isNaN(days) && days > 0) {
-          startIdx = Math.max(0, total - days);
+        init() {
+          KpiRenderer.init();
+          this.renderZoomPresets();
+          ChartManager.init(Utils.$('#revenueChart'), (sIdx, eIdx) => {
+            KpiRenderer.update(this.records, this.storeLabels, sIdx, eIdx);
+          });
+          ViewportController.init();
+          this.bindEvents();
+          this.loadSampleData();
+          this.restoreGsheetPreferences();
+        },
+
+        renderZoomPresets() {
+          const container = Utils.$('#zoomPresetsContainer');
+          container.innerHTML = CONFIG.ZOOM_PRESETS.map((p) => `
+            <button data-range="${p.key}" class="range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+              ${p.label}
+            </button>
+          `).join('');
+        },
+
+        setActiveRangeButton(key) {
+          Utils.$$('.range-btn').forEach((btn) => {
+            const active = btn.dataset.range === key;
+            btn.className = active
+              ? 'range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white shadow-sm transition cursor-pointer'
+              : 'range-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer';
+          });
+        },
+
+        setActiveModeButton(mode) {
+          Utils.$$('.mode-btn').forEach((btn) => {
+            const active = btn.dataset.mode === mode;
+            btn.className = active
+              ? 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition cursor-pointer'
+              : 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer';
+          });
+        },
+
+        switchSourceTab(tab) {
+          const isGsheet = tab === 'gsheet';
+          Utils.$('#tabBtnGsheet').className = isGsheet
+            ? 'flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-emerald-600 text-emerald-700 bg-white transition cursor-pointer'
+            : 'flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 transition cursor-pointer';
+          Utils.$('#tabBtnExcel').className = !isGsheet
+            ? 'flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-blue-600 text-blue-700 bg-white transition cursor-pointer'
+            : 'flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 transition cursor-pointer';
+
+          Utils.$('#panelGsheet').classList.toggle('hidden', !isGsheet);
+          Utils.$('#panelExcel').classList.toggle('hidden', isGsheet);
+        },
+
+        applyDataset({ records, storeLabels, sourceLabel, sheetNames = null, selectedSheet = '', isSample = false }) {
+          this.records = records;
+          this.storeLabels = storeLabels;
+          this.sourceLabel = sourceLabel;
+
+          Utils.$('#infoFileName').textContent = sourceLabel;
+          Utils.$('#infoDateRange').textContent = records.length
+            ? `${Utils.formatDateVN(records[0].date)} → ${Utils.formatDateVN(records[records.length - 1].date)}`
+            : '--';
+          Utils.$('#infoValidDays').textContent = `${records.length.toLocaleString('vi-VN')} ngày`;
+
+          const sheetSelect = Utils.$('#sheetSelect');
+          if (Array.isArray(sheetNames) && sheetNames.length) {
+            sheetSelect.innerHTML = sheetNames.map(n => `<option value="${n}">${n}</option>`).join('');
+            sheetSelect.value = selectedSheet;
+            sheetSelect.disabled = sheetNames.length <= 1;
+          } else {
+            sheetSelect.innerHTML = `<option value="${selectedSheet}">${selectedSheet}</option>`;
+            sheetSelect.disabled = true;
+          }
+
+          Utils.$('#sampleNotice').classList.toggle('hidden', !isSample);
+          Utils.$('#btnLoadSample').classList.toggle('hidden', isSample);
+
+          ChartManager.render(records, storeLabels, true);
+          this.setActiveRangeButton('all');
+        },
+
+        loadSampleData() {
+          this.workbook = null;
+          const records = CONFIG.SAMPLE_DATA.map(([date, q1, q2, q3]) => ({ date, q1, q2, q3 }));
+          const storeLabels = Object.fromEntries(CONFIG.STORES.map(s => [s.key, s.label]));
+          this.applyDataset({
+            records,
+            storeLabels,
+            sourceLabel: 'Dữ liệu mẫu (Trang tính7)',
+            selectedSheet: 'Trang tính7 (Mẫu)',
+            isSample: true
+          });
+        },
+
+        async handleExcelUpload(file) {
+          if (!file) return;
+          try {
+            const res = await DataSourceService.loadExcel(file);
+            this.workbook = res.workbook;
+            this.applyDataset({
+              records: res.records,
+              storeLabels: res.storeLabels,
+              sourceLabel: file.name,
+              sheetNames: res.sheetNames,
+              selectedSheet: res.selectedSheet,
+              isSample: false
+            });
+            Utils.showToast(`Đã tải dữ liệu từ "${res.selectedSheet}" (${res.records.length} ngày).`, 'success');
+          } catch (err) {
+            Utils.showToast(err.message || 'Không thể đọc file Excel.', 'error');
+          }
+        },
+
+        saveGsheetPreferences() {
+          Utils.storageSet(CONFIG.STORAGE_KEYS.gsheetUrl, Utils.$('#gsheetUrlInput').value.trim());
+          Utils.storageSet(CONFIG.STORAGE_KEYS.gsheetName, Utils.$('#gsheetNameInput').value.trim());
+          Utils.storageSet(CONFIG.STORAGE_KEYS.gsheetAutoLoad, Utils.$('#chkAutoLoadGsheet').checked ? '1' : '0');
+        },
+
+        restoreGsheetPreferences() {
+          const url = Utils.storageGet(CONFIG.STORAGE_KEYS.gsheetUrl, '');
+          const name = Utils.storageGet(CONFIG.STORAGE_KEYS.gsheetName, '');
+          const auto = Utils.storageGet(CONFIG.STORAGE_KEYS.gsheetAutoLoad, '0') === '1';
+
+          Utils.$('#gsheetUrlInput').value = url;
+          Utils.$('#gsheetNameInput').value = name;
+          Utils.$('#chkAutoLoadGsheet').checked = auto;
+          Utils.$('#btnRefreshGsheet').disabled = !url;
+
+          if (auto && url) {
+            this.handleGoogleSheetLoad();
+          }
+        },
+
+        async handleGoogleSheetLoad() {
+          const url = Utils.$('#gsheetUrlInput').value.trim();
+          const sheetName = Utils.$('#gsheetNameInput').value.trim();
+          if (!url) {
+            Utils.showToast('Vui lòng dán link Google Sheet trước khi tải.', 'error');
+            return;
+          }
+
+          this.saveGsheetPreferences();
+          const btn = Utils.$('#btnLoadGsheet');
+          const spinner = Utils.$('#gsheetSpinner');
+          const text = Utils.$('#btnLoadGsheetText');
+          const btnRefresh = Utils.$('#btnRefreshGsheet');
+
+          btn.disabled = true;
+          btnRefresh.disabled = true;
+          spinner.classList.remove('hidden');
+          text.textContent = 'Đang tải...';
+
+          try {
+            const res = await DataSourceService.loadGoogleSheet(url, sheetName);
+            this.workbook = null;
+            this.applyDataset({
+              records: res.records,
+              storeLabels: res.storeLabels,
+              sourceLabel: 'Google Sheets (Online)',
+              selectedSheet: res.selectedSheet,
+              isSample: false
+            });
+            Utils.showToast(`Đã tải dữ liệu từ Google Sheets (${res.records.length} ngày).`, 'success');
+          } catch (err) {
+            Utils.showToast(err.message || 'Không thể tải dữ liệu từ Google Sheets.', 'error');
+          } finally {
+            btn.disabled = false;
+            btnRefresh.disabled = !Utils.$('#gsheetUrlInput').value.trim();
+            spinner.classList.add('hidden');
+            text.textContent = 'Tải từ Google Sheet';
+          }
+        },
+
+        bindEvents() {
+          // Tab nguồn dữ liệu
+          Utils.$('#tabBtnGsheet').addEventListener('click', () => this.switchSourceTab('gsheet'));
+          Utils.$('#tabBtnExcel').addEventListener('click', () => this.switchSourceTab('excel'));
+
+          // Google Sheets
+          Utils.$('#btnLoadGsheet').addEventListener('click', () => this.handleGoogleSheetLoad());
+          Utils.$('#btnRefreshGsheet').addEventListener('click', () => this.handleGoogleSheetLoad());
+          Utils.$('#chkAutoLoadGsheet').addEventListener('change', () => this.saveGsheetPreferences());
+          Utils.$('#gsheetUrlInput').addEventListener('input', (e) => {
+            Utils.$('#btnRefreshGsheet').disabled = !e.target.value.trim();
+          });
+          ['#gsheetUrlInput', '#gsheetNameInput'].forEach((sel) => {
+            Utils.$(sel).addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') this.handleGoogleSheetLoad();
+            });
+          });
+
+          // Excel Upload & Drag-Drop
+          const fileInput = Utils.$('#fileInput');
+          const dropZone = Utils.$('#dropZone');
+
+          Utils.$('#btnQuickUpload').addEventListener('click', () => {
+            this.switchSourceTab('excel');
+            fileInput.click();
+          });
+          dropZone.addEventListener('click', () => fileInput.click());
+          fileInput.addEventListener('change', (e) => {
+            if (e.target.files?.[0]) {
+              this.handleExcelUpload(e.target.files[0]);
+              fileInput.value = '';
+            }
+          });
+
+          ['dragenter', 'dragover'].forEach((evt) => {
+            dropZone.addEventListener(evt, (e) => {
+              e.preventDefault();
+              dropZone.classList.add('border-blue-500', 'bg-blue-50');
+            });
+          });
+          ['dragleave', 'drop'].forEach((evt) => {
+            dropZone.addEventListener(evt, (e) => {
+              e.preventDefault();
+              dropZone.classList.remove('border-blue-500', 'bg-blue-50');
+            });
+          });
+          dropZone.addEventListener('drop', (e) => {
+            if (e.dataTransfer?.files?.[0]) this.handleExcelUpload(e.dataTransfer.files[0]);
+          });
+
+          // Đổi Sheet Excel
+          Utils.$('#sheetSelect').addEventListener('change', (e) => {
+            if (!this.workbook) return;
+            try {
+              const parsed = DataSourceService.parseWorkbookSheet(this.workbook, e.target.value);
+              this.applyDataset({
+                records: parsed.records,
+                storeLabels: parsed.storeLabels,
+                sourceLabel: this.sourceLabel,
+                sheetNames: this.workbook.SheetNames,
+                selectedSheet: e.target.value,
+                isSample: false
+              });
+              Utils.showToast(`Đã chuyển sang "${e.target.value}" (${parsed.records.length} ngày).`, 'success');
+            } catch (err) {
+              Utils.showToast(err.message, 'error');
+            }
+          });
+
+          // Quay lại dữ liệu mẫu
+          Utils.$('#btnLoadSample').addEventListener('click', () => {
+            this.loadSampleData();
+            Utils.showToast('Đã quay lại dữ liệu mẫu 45 ngày gần nhất.', 'info');
+          });
+
+          // Zoom Presets & Reset Zoom
+          Utils.$('#zoomPresetsContainer').addEventListener('click', (e) => {
+            const btn = e.target.closest('.range-btn');
+            if (!btn) return;
+            const preset = CONFIG.ZOOM_PRESETS.find(p => p.key === btn.dataset.range);
+            if (!preset) return;
+            ChartManager.zoomToDays(preset.days);
+            this.setActiveRangeButton(preset.key);
+          });
+
+          Utils.$('#btnResetZoom').addEventListener('click', () => {
+            ChartManager.zoomToDays(null);
+            this.setActiveRangeButton('all');
+          });
+
+          // Lọc chế độ hiển thị
+          Utils.$$('.mode-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              ChartManager.setDisplayMode(btn.dataset.mode);
+              this.setActiveModeButton(btn.dataset.mode);
+            });
+          });
+
+          // Nối điểm ngày trống & Xuất PNG
+          Utils.$('#chkConnectNulls').addEventListener('change', (e) => {
+            ChartManager.setConnectNulls(e.target.checked);
+          });
+          Utils.$('#btnExportPng').addEventListener('click', () => ChartManager.exportPNG());
         }
-      }
+      };
 
-      state.chart.dispatchAction({
-        type: 'dataZoom',
-        startValue: startIdx,
-        endValue: endIdx
-      });
-
-      setActiveRangeButton(rangeKey);
-      updateKPIs(startIdx, endIdx);
-    }
-
-    function setDisplayMode(mode) {
-      state.displayMode = mode;
-      document.querySelectorAll('.mode-btn').forEach((btn) => {
-        if (btn.dataset.mode === mode) {
-          btn.className = 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition cursor-pointer';
-        } else {
-          btn.className = 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer';
-        }
-      });
-
-      if (state.chart) {
-        state.chart.setOption({
-          legend: { selected: buildLegendSelected() }
-        });
-      }
-    }
-
-    /**
-     * =========================================================================
-     * GẮN SỰ KIỆN GIAO DIỆN (EVENT LISTENERS)
-     * =========================================================================
-     */
-    document.addEventListener('DOMContentLoaded', () => {
-      const fileInput = document.getElementById('fileInput');
-      const dropZone = document.getElementById('dropZone');
-      const btnQuickUpload = document.getElementById('btnQuickUpload');
-      const btnLoadSample = document.getElementById('btnLoadSample');
-      const sheetSelect = document.getElementById('sheetSelect');
-      const chkStrictMA7 = document.getElementById('chkStrictMA7');
-      const chkConnectNulls = document.getElementById('chkConnectNulls');
-      const btnResetZoom = document.getElementById('btnResetZoom');
-
-      // Mở hộp thoại chọn file
-      btnQuickUpload.addEventListener('click', () => fileInput.click());
-      dropZone.addEventListener('click', () => fileInput.click());
-
-      fileInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files[0]) {
-          handleExcelFile(e.target.files[0]);
-          fileInput.value = ''; // Cho phép chọn lại cùng 1 file nếu cần
-        }
-      });
-
-      // Kéo thả file (Drag & Drop)
-      ['dragenter', 'dragover'].forEach((evt) => {
-        dropZone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropZone.classList.add('border-blue-500', 'bg-blue-50');
-        });
-      });
-
-      ['dragleave', 'drop'].forEach((evt) => {
-        dropZone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          dropZone.classList.remove('border-blue-500', 'bg-blue-50');
-        });
-      });
-
-      dropZone.addEventListener('drop', (e) => {
-        const files = e.dataTransfer?.files;
-        if (files && files[0]) {
-          handleExcelFile(files[0]);
-        }
-      });
-
-      // Đổi sheet trong dropdown
-      sheetSelect.addEventListener('change', (e) => {
-        if (state.workbook) {
-          loadSheetFromWorkbook(e.target.value);
-        }
-      });
-
-      // Quay lại dữ liệu mẫu
-      btnLoadSample.addEventListener('click', () => {
-        loadSampleData();
-        showToast('Đã quay lại dữ liệu mẫu 45 ngày gần nhất.', 'info');
-      });
-
-      // Các nút chọn nhanh khoảng thời gian
-      document.querySelectorAll('.range-btn').forEach((btn) => {
-        btn.addEventListener('click', () => applyQuickRange(btn.dataset.range));
-      });
-
-      // Nút Reset Zoom
-      btnResetZoom.addEventListener('click', () => applyQuickRange('all'));
-
-      // Các nút lọc chế độ hiển thị
-      document.querySelectorAll('.mode-btn').forEach((btn) => {
-        btn.addEventListener('click', () => setDisplayMode(btn.dataset.mode));
-      });
-
-      // Checkbox: Chỉ hiện MA7 khi đủ 7 ngày
-      chkStrictMA7.addEventListener('change', (e) => {
-        state.strictMA7 = e.target.checked;
-        recalculateAllMA7();
-        renderChart(false);
-      });
-
-      // Checkbox: Nối điểm ngày trống
-      chkConnectNulls.addEventListener('change', (e) => {
-        state.connectNulls = e.target.checked;
-        renderChart(false);
-      });
-
-      // Khởi chạy với dữ liệu mẫu 45 ngày gần nhất
-      loadSampleData();
-    });
+      document.addEventListener('DOMContentLoaded', () => App.init());
+    })();
   </script>
 </body>
 </html>
